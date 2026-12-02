@@ -3,7 +3,7 @@ import { element } from '../../../../site/element';
 import { Frame, SAMPLE, Status, useEditor } from '../../../../site/Frame';
 import Transcript, { type Line } from '../../../../site/Transcript';
 import { api, ApiError, clock, message, siteConfig, sleep, type SiteConfig } from '../../../../site/core';
-import { canCaptureTab, capture, microphones, requestStream, type Capturer } from '../../../../site/capture';
+import { canCaptureTab, capture, capturedPage, microphones, requestStream, type Capturer } from '../../../../site/capture';
 import Publisher from '../../../../site/publisher';
 import ui from '../../../../site/ui.module.css';
 
@@ -179,7 +179,7 @@ function Record(p: Props) {
     set('connecting', 'Connecting…');
     let opened: { session: string; streamUrl: string; maxSeconds: number };
     try {
-      opened = await api('public/record/start', { body: { source: kind, title: p.title || '', language: p.language || '', speakers: !p.speakers || p.speakers === 'site' ? '' : p.speakers } });
+      opened = await api('public/record/start', { body: { source: kind, page: kind === 'tab' ? capturedPage(stream) : null, title: p.title || '', language: p.language || '', speakers: !p.speakers || p.speakers === 'site' ? '' : p.speakers } });
     } catch (e) {
       stream.getTracks().forEach((t) => t.stop());
       set('error', message(e));

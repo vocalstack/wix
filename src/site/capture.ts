@@ -53,6 +53,12 @@ export function canCaptureTab(): boolean {
   return chromium && !ua?.mobile && typeof navigator.mediaDevices?.getDisplayMedia === 'function';
 }
 
+const pages = new WeakMap<MediaStream, { url: string | null; title: string | null }>();
+
+export function capturedPage(stream: MediaStream): { url: string | null; title: string | null } | null {
+  return pages.get(stream) ?? null;
+}
+
 export async function requestStream(kind: 'mic' | 'tab', deviceId = ''): Promise<MediaStream> {
   if (!navigator.mediaDevices) throw Object.assign(new Error('no-media'), { name: 'NotSupportedError' });
   if (kind === 'tab') {
@@ -66,6 +72,10 @@ export async function requestStream(kind: 'mic' | 'tab', deviceId = ''): Promise
       stream.getTracks().forEach((t) => t.stop());
       throw Object.assign(new Error('no-tab-audio'), { name: 'NoTabAudio' });
     }
+    const video = stream.getVideoTracks()[0] as (MediaStreamTrack & { getCaptureHandle?: () => { origin?: string } | null }) | undefined;
+    const origin = video?.getCaptureHandle?.()?.origin ?? '';
+    const label = video?.label && !/^(web-contents-media-stream|screen|window):/i.test(video.label) ? video.label : '';
+    if (origin || label) pages.set(stream, { url: /^https?:\/\//.test(origin) ? origin : null, title: label || null });
     stream.getVideoTracks().forEach((t) => {
       t.stop();
       stream.removeTrack(t);
