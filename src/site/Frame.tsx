@@ -1,17 +1,22 @@
-import React, { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { viewMode } from './core';
 import ui from './ui.module.css';
 
+export const ViewModeContext = createContext<'Editor' | 'Site' | null>(null);
+
 export function useEditor(): boolean | null {
+  const forced = useContext(ViewModeContext);
   const [mode, setMode] = useState<string | null>(null);
   useEffect(() => {
+    if (forced) return;
     let on = true;
     viewMode().then((m) => on && setMode(m));
     return () => {
       on = false;
     };
-  }, []);
-  return mode === null ? null : mode === 'Editor';
+  }, [forced]);
+  const current = forced ?? mode;
+  return current === null ? null : current === 'Editor';
 }
 
 export function Frame({ accent, plain, label, children }: { accent?: string; plain?: boolean; label: string; children: ReactNode }) {
