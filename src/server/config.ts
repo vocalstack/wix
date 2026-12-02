@@ -1,4 +1,4 @@
-export const APP_NAMESPACE = '@vocalstack/vocalstack';
+export const APP_NAMESPACE = '@support09184/vocalstack';
 
 export const SITES = `${APP_NAMESPACE}/sites`;
 export const TRANSCRIPTS = `${APP_NAMESPACE}/transcripts`;
