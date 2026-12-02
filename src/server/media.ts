@@ -3,7 +3,7 @@ import { items } from '@wix/data';
 import { files } from '@wix/media';
 import { APP_NAMESPACE } from './config';
 import { HttpError } from './http';
-import type { Settings, Site } from './sites';
+import { settleUsage, type Settings, type Site } from './sites';
 import { messageOf, vsRequest } from './proxy';
 import { syncTranscript, transcriptsFor } from './transcripts';
 import { VocalStack } from './vocalstack';
@@ -25,6 +25,8 @@ export type Job = {
   error?: string;
   synced?: boolean;
   auto?: boolean;
+  visitor?: boolean;
+  usageId?: string;
   checkedAt?: number;
 };
 
@@ -58,10 +60,23 @@ function kindOf(d: { mediaType?: string }): 'audio' | 'video' | null {
   return null;
 }
 
-function durationOf(d: Descriptor): number | null {
+function positive(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+}
+
+export function durationOf(d: Descriptor): number | null {
   const m = d.media as { audio?: { duration?: number | null }; video?: unknown } | undefined;
-  const a = m?.audio?.duration;
-  return typeof a === 'number' ? a : null;
+  const a = positive(m?.audio?.duration);
+  if (a) return a;
+  const v = m?.video;
+  if (!v || typeof v !== 'object') return null;
+  const o = v as { durationInSeconds?: unknown; duration?: unknown; resolutions?: { durationInSeconds?: unknown }[] | null };
+  const s = positive(o.durationInSeconds);
+  if (s) return s;
+  const ms = positive(o.duration);
+  if (ms) return ms / 1000;
+  const r = (o.resolutions ?? []).map((x) => positive(x?.durationInSeconds)).filter((x): x is number => x !== null);
+  return r.length ? Math.max(...r) : null;
 }
 
 function thumbOf(d: Descriptor): string | null {
@@ -133,7 +148,7 @@ export async function listMedia(opts: { cursor?: string; search?: string; type?:
 export async function startMediaJob(
   s: Site & { apiKey: string },
   fileId: string,
-  opts: { language?: string; speakers?: Settings['speakers']; auto?: boolean; again?: boolean } = {},
+  opts: { language?: string; speakers?: Settings['speakers']; auto?: boolean; again?: boolean; maxDurationS?: number; usageId?: string } = {},
 ): Promise<Job> {
   const existing = await jobOf(fileId);
   if (existing && PENDING.includes(existing.state)) return existing;
@@ -154,6 +169,7 @@ export async function startMediaJob(
   const speakers = opts.speakers ?? s.settings.speakers;
   const settings: Record<string, unknown> = { speakerLabels: speakers };
   if (language) settings.spokenLanguage = language;
+  if (opts.maxDurationS) settings.maxDurationS = Math.max(60, Math.round(opts.maxDurationS));
   const job: Job = {
     ...(existing ?? {}),
     fileId,
@@ -166,6 +182,8 @@ export async function startMediaJob(
     error: '',
     synced: false,
     auto: Boolean(opts.auto),
+    visitor: false,
+    usageId: opts.usageId ?? '',
     checkedAt: Date.now(),
     transcriptionId: '',
   };
@@ -176,6 +194,7 @@ export async function startMediaJob(
   if (!res.ok || !data?.id) {
     const m = res.ok ? { status: 502, message: 'VocalStack did not start a job.', code: 'no_job' } : messageOf(res.status, data);
     await saveJob({ ...saved, state: 'failed', error: m.message });
+    if (opts.usageId) await settleUsage(opts.usageId, 0).catch(() => undefined);
     throw new HttpError(m.status, m.message, m.code);
   }
   return saveJob({ ...saved, transcriptionId: data.id, state: data.job?.state ?? 'queued', pct: data.job?.progress?.pct ?? 0 });
@@ -199,9 +218,13 @@ export async function refreshJob(s: Site & { apiKey: string }, job: Job, allowSy
       } else return { job, synced: false };
     }
     if (next.state !== job.state || next.pct !== job.pct || next.error !== job.error) next = await saveJob(next);
+    if (next.usageId && !PENDING.includes(next.state)) {
+      const tx = next.state === 'failed' ? null : await vs.get(`/v1/transcriptions/${encodeURIComponent(job.transcriptionId)}`).catch(() => null);
+      if (next.state === 'failed' || tx) await settleUsage(next.usageId, Math.ceil(Number(tx?.durationS ?? 0))).catch(() => undefined);
+    }
   }
   let synced = false;
-  if (allowSync && next.state === 'done' && !next.synced) {
+  if (allowSync && next.state === 'done' && !next.synced && !next.visitor) {
     if (s.settings.copyToCms) {
       await syncTranscript(s.instanceId, s.apiKey, next.transcriptionId!, { mediaFileId: next.fileId, mediaUrl: next.mediaUrl, mediaType: next.mediaType });
       synced = true;
@@ -218,6 +241,10 @@ export async function stopJob(s: Site & { apiKey: string }, job: Job): Promise<J
     } catch (e) {
       if (!(e instanceof HttpError) || ![404, 409].includes(e.status)) throw e;
     }
+    if (job.usageId) {
+      const tx = await new VocalStack(s.apiKey).get(`/v1/transcriptions/${encodeURIComponent(job.transcriptionId)}`).catch(() => null);
+      if (tx) await settleUsage(job.usageId, Math.ceil(Number(tx.durationS ?? 0))).catch(() => undefined);
+    }
   }
   return saveJob({ ...job, state: 'stopped', error: '' });
 }
@@ -228,6 +255,6 @@ export async function pendingJobs(limit: number): Promise<Job[]> {
 }
 
 export async function unsyncedJobs(limit: number): Promise<Job[]> {
-  const r = await query(JOBS).eq('state', 'done').ne('synced', true).limit(limit).find();
+  const r = await query(JOBS).eq('state', 'done').ne('synced', true).ne('visitor', true).limit(limit).find();
   return r.items as Job[];
 }

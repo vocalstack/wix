@@ -8,23 +8,7 @@ import ui from '../../../../site/ui.module.css';
 type Props = { label?: string; title?: string; language?: string; speakers?: string; accent?: string };
 type Done = { url: string; video: boolean; sentences: Line[] };
 
-const PHASES: Record<string, string> = { queued: 'Waiting in line…', fetching: 'Preparing the file…', cropping: 'Preparing the file…', transcribing: 'Transcribing…' };
-
-function measure(file: File): Promise<number> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const el = document.createElement(file.type.startsWith('video') ? 'video' : 'audio');
-    const done = (v: number) => {
-      URL.revokeObjectURL(url);
-      resolve(Number.isFinite(v) ? v : 0);
-    };
-    el.preload = 'metadata';
-    el.onloadedmetadata = () => done(el.duration);
-    el.onerror = () => done(0);
-    setTimeout(() => done(0), 8000);
-    el.src = url;
-  });
-}
+const PHASES: Record<string, string> = { queued: 'Waiting in line…', fetching: 'Preparing the file…', transcribing: 'Transcribing…' };
 
 function put(url: string, file: File, onProgress: (pct: number) => void): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -81,8 +65,7 @@ function Upload(p: Props) {
     const body = { title: p.title || '', language: p.language || '', speakers: !p.speakers || p.speakers === 'site' ? '' : p.speakers };
     let session = '';
     try {
-      const duration = await measure(file);
-      const grant = await api<{ uploadUrl: string; ticket: string }>('public/upload/url', { body: { name: file.name, type: file.type || 'audio/mpeg', size: file.size, duration } });
+      const grant = await api<{ uploadUrl: string; ticket: string }>('public/upload/url', { body: { name: file.name, type: file.type || 'audio/mpeg', size: file.size } });
       const answer = await put(grant.uploadUrl, file, (pct) => alive.current && setProgress({ pct, label: `Uploading… ${pct}%` }));
       const fileId = answer?.file?.id || answer?.file?._id || answer?.id;
       if (!fileId) throw new Error('The upload did not finish. Try again.');
@@ -115,12 +98,12 @@ function Upload(p: Props) {
         finish('Done. Here is the transcript.');
         return;
       }
-      if (d.state === 'failed') {
+      const phase = PHASES[d.state];
+      if (!phase) {
         finish(d.error || 'The transcription failed.', true);
         return;
       }
       const pct = Math.round(d.progress ?? 0);
-      const phase = PHASES[d.state] || PHASES.transcribing;
       setProgress({ pct: pct || null, label: pct ? `${phase} ${pct}%` : phase });
       await sleep(3000);
     }

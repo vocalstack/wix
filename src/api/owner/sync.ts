@@ -24,7 +24,7 @@ export const POST: APIRoute = handle(async ({ request }) => {
   const s = await connected(me.instanceId);
   const [row, job] = await Promise.all([findTranscript(id), jobOfTranscription(id)]);
   if (b.auto === true) {
-    if (row || !job || job.synced) return { published: Boolean(row), skipped: true };
+    if (row || !job || job.synced || job.visitor) return { published: Boolean(row), skipped: true };
   }
   if (!s.settings.copyToCms) throw new HttpError(409, 'Copying transcripts to the CMS is off. Turn it on in Settings first.', 'cms_off');
   await syncTranscript(me.instanceId, s.apiKey, id, job ? { mediaFileId: job.fileId, mediaUrl: job.mediaUrl, mediaType: job.mediaType } : undefined);
