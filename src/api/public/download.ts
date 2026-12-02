@@ -1,7 +1,7 @@
 import type { APIRoute } from '@wix/custom-extensions/types';
 import { caller, handle, HttpError } from '../../server/http';
 import { VocalStack } from '../../server/vocalstack';
-import { allow, cleanId, visible } from '../../server/widgets';
+import { allow, cleanId, visible, previewing } from '../../server/widgets';
 
 const TYPES: Record<string, string> = {
   txt: 'text/plain; charset=utf-8',
@@ -17,7 +17,7 @@ export const GET: APIRoute = handle(async ({ request }) => {
   const id = cleanId(q.get('transcription'));
   const format = String(q.get('format') ?? '');
   if (!TYPES[format]) throw new HttpError(400, 'Choose text, SRT, WebVTT or PDF.', 'bad_format');
-  const { s, tx } = await visible(c, id);
+  const { s, tx } = await visible(c, id, previewing(c, request));
   const res = await new VocalStack(s.apiKey).fetch(`/v1/transcriptions/${encodeURIComponent(id)}/export`, { query: { format } });
   if (!res.ok) throw new HttpError(502, 'This download is not available right now. Try again later.', 'export_failed');
   const name = (String(tx?.title || tx?.name || 'transcript').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().slice(0, 80) || 'transcript') + '.' + format;

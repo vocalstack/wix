@@ -9,3 +9,4 @@ export const DASHBOARD_URL = (process.env.VOCALSTACK_DASHBOARD_URL || 'https://a
 export const KEY_PREFIX = 'vs_key_';
 export const USAGE = `${APP_NAMESPACE}/usage`;
 export const CONNECTS = `${APP_NAMESPACE}/connects`;
+export const SETUPS = `${APP_NAMESPACE}/setups`;

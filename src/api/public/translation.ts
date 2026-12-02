@@ -1,7 +1,7 @@
 import type { APIRoute } from '@wix/custom-extensions/types';
 import { caller, handle, HttpError } from '../../server/http';
 import { VocalStack } from '../../server/vocalstack';
-import { allow, cleanId, offered, peek, put, visible } from '../../server/widgets';
+import { allow, cleanId, offered, peek, put, visible, previewing } from '../../server/widgets';
 
 type Line = { id: number; start: number; end: number; speaker: number; original: string; text: string; translated: boolean };
 
@@ -11,7 +11,7 @@ export const GET: APIRoute = handle(async ({ request }) => {
   const id = cleanId(q.get('transcription'));
   const lang = String(q.get('lang') ?? '');
   allow(c, 'translation-read', 60);
-  const { s } = await visible(c, id);
+  const { s } = await visible(c, id, previewing(c, request));
   const langs = await offered(s);
   const l = langs.find((x) => x.code === lang);
   if (!l) throw new HttpError(403, 'This language isn’t offered here.', 'language_not_offered');

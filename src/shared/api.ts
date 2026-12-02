@@ -22,8 +22,16 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
   return fetch(url, { ...init, headers });
 }
 
+let preview = false;
+
+export function setPreview(on: boolean): void {
+  preview = on;
+}
+
 export function apiUrl(path: string): string {
-  return `${origin}${base}${path.replace(/^\/+/, '')}`;
+  const clean = path.replace(/^\/+/, '');
+  const url = `${origin}${base}${clean}`;
+  return preview && clean.startsWith('public/') ? `${url}${url.includes('?') ? '&' : '?'}preview=1` : url;
 }
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown; query?: Record<string, string | number | boolean | undefined | null> } = {}): Promise<T> {

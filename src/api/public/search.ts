@@ -2,7 +2,7 @@ import type { APIRoute } from '@wix/custom-extensions/types';
 import { caller, handle, HttpError } from '../../server/http';
 import { connected } from '../../server/sites';
 import { VocalStack } from '../../server/vocalstack';
-import { allow, cached, publicTag } from '../../server/widgets';
+import { allow, cached, publicTag, previewing } from '../../server/widgets';
 
 export const GET: APIRoute = handle(async ({ request }) => {
   const c = await caller();
@@ -12,7 +12,7 @@ export const GET: APIRoute = handle(async ({ request }) => {
   if (q.length < 2 || q.length > 120) throw new HttpError(400, 'Search for two or more characters.', 'bad_query');
   const limit = Math.min(20, Math.max(1, Number(p.get('limit')) || 10));
   const s = await connected(c.instanceId);
-  const tag = await publicTag(s, String(p.get('tag') ?? ''));
+  const tag = await publicTag(s, String(p.get('tag') ?? ''), previewing(c, request));
   return cached(`search|${s.instanceId}|${tag.id}|${limit}|${q.toLowerCase()}`, 10 * 60_000, async () => {
     allow(c, 'search', 20);
     const r = await new VocalStack(s.apiKey).get('/v1/search', { q, tag: tag.id, limit });

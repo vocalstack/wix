@@ -107,12 +107,16 @@ function isPublic(s: Site, t: TagInfo): boolean {
   return pub.includes(t.id.toLowerCase()) || pub.includes(t.name.toLowerCase());
 }
 
-export async function publicTag(s: Site & { apiKey: string }, wanted: string): Promise<TagInfo> {
+export function previewing(c: Caller, request: Request): boolean {
+  return c.kind === 'owner' && new URL(request.url).searchParams.get('preview') === '1';
+}
+
+export async function publicTag(s: Site & { apiKey: string }, wanted: string, preview = false): Promise<TagInfo> {
   const w = wanted.trim().toLowerCase();
   if (!w) throw new HttpError(400, 'Choose a tag for this widget in the Editor.', 'no_tag');
-  if (!s.settings.limits.publicTags.length) throw new HttpError(404, 'This tag is not published on this site.', 'tag_not_public');
+  if (!preview && !s.settings.limits.publicTags.length) throw new HttpError(404, 'This tag is not published on this site.', 'tag_not_public');
   const tag = (await accountTags(s)).find((t) => t.id.toLowerCase() === w || t.name.toLowerCase() === w);
-  if (!tag || !isPublic(s, tag)) throw new HttpError(404, 'This tag is not published on this site.', 'tag_not_public');
+  if (!tag || (!preview && !isPublic(s, tag))) throw new HttpError(404, preview ? 'This tag is not in the VocalStack workspace.' : 'This tag is not published on this site.', 'tag_not_public');
   return tag;
 }
 
@@ -120,9 +124,9 @@ export async function transcriptionOf(s: Site & { apiKey: string }, id: string):
   return cached(`tx|${s.instanceId}|${id}`, 2 * 60_000, () => new VocalStack(s.apiKey).get(`/v1/transcriptions/${encodeURIComponent(id)}`));
 }
 
-export async function visible(c: Caller, id: string): Promise<{ s: Site & { apiKey: string }; tx: any }> {
+export async function visible(c: Caller, id: string, preview = false): Promise<{ s: Site & { apiKey: string }; tx: any }> {
   const s = await connected(c.instanceId);
-  const published = await publishedTranscription(c.instanceId, id).catch(() => false);
+  const published = preview || (await publishedTranscription(c.instanceId, id).catch(() => false));
   if (!published && !s.settings.limits.publicTags.length) throw notAvailable();
   let tx: any;
   try {
@@ -136,6 +140,32 @@ export async function visible(c: Caller, id: string): Promise<{ s: Site & { apiK
   const tags: TagInfo[] = (tx?.tags ?? []).map((t: any) => ({ id: String(t.id), name: String(t.name ?? '') }));
   if (tags.some((t) => isPublic(s, t))) return { s, tx };
   throw notAvailable();
+}
+
+export type Visibility = { visible: boolean; found: boolean; active: boolean; cms: boolean; copyToCms: boolean; tags: TagInfo[]; publicTags: string[] };
+
+export async function visibility(s: Site & { apiKey: string }, id: string): Promise<Visibility> {
+  const publicTags = s.settings.limits.publicTags;
+  const base = { visible: false, found: false, active: false, cms: false, copyToCms: s.settings.copyToCms, tags: [] as TagInfo[], publicTags };
+  let tx: any;
+  try {
+    tx = await new VocalStack(s.apiKey).get(`/v1/transcriptions/${encodeURIComponent(id)}`);
+  } catch (e) {
+    if (e instanceof HttpError && (e.status === 404 || e.status === 403 || e.status === 400)) return base;
+    throw e;
+  }
+  put(`tx|${s.instanceId}|${id}`, 2 * 60_000, tx);
+  const active = !((tx?.lifecycle && tx.lifecycle !== 'active') || tx?.blocked);
+  const cms = await publishedTranscription(s.instanceId, id).catch(() => false);
+  const tags: TagInfo[] = (tx?.tags ?? []).map((t: any) => ({ id: String(t.id), name: String(t.name ?? '') }));
+  return { ...base, found: true, active, cms, tags, visible: active && (cms || tags.some((t) => isPublic(s, t))) };
+}
+
+export async function tagVisibility(s: Site & { apiKey: string }, wanted: string): Promise<{ found: boolean; visible: boolean; tag: TagInfo | null }> {
+  forgetCached(`tags|${s.instanceId}`);
+  const w = wanted.trim().toLowerCase();
+  const tag = (await accountTags(s)).find((t) => t.id.toLowerCase() === w || t.name.toLowerCase() === w) ?? null;
+  return { found: Boolean(tag), visible: Boolean(tag && isPublic(s, tag)), tag };
 }
 
 export function notAvailable(): HttpError {

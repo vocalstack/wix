@@ -2,7 +2,7 @@ import type { APIRoute } from '@wix/custom-extensions/types';
 import { caller, handle } from '../../server/http';
 import { connected } from '../../server/sites';
 import { VocalStack } from '../../server/vocalstack';
-import { allow, cached, publicTag } from '../../server/widgets';
+import { allow, cached, publicTag, previewing } from '../../server/widgets';
 
 export const GET: APIRoute = handle(async ({ request }) => {
   const c = await caller();
@@ -10,7 +10,7 @@ export const GET: APIRoute = handle(async ({ request }) => {
   const p = new URL(request.url).searchParams;
   const limit = Math.min(50, Math.max(1, Number(p.get('limit')) || 20));
   const s = await connected(c.instanceId);
-  const tag = await publicTag(s, String(p.get('tag') ?? ''));
+  const tag = await publicTag(s, String(p.get('tag') ?? ''), previewing(c, request));
   return cached(`playlist|${s.instanceId}|${tag.id}|${limit}`, 5 * 60_000, async () => {
     allow(c, 'playlist', 20);
     const page = await new VocalStack(s.apiKey).get('/v1/transcriptions', { tag: tag.id, limit });

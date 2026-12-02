@@ -2,13 +2,13 @@ import type { APIRoute } from '@wix/custom-extensions/types';
 import { caller, handle } from '../../server/http';
 import { findTranscript } from '../../server/transcripts';
 import { VocalStack } from '../../server/vocalstack';
-import { allow, audioUrl, cached, cleanId, mediaToken, sentences, visible } from '../../server/widgets';
+import { allow, audioUrl, cached, cleanId, mediaToken, sentences, visible, previewing } from '../../server/widgets';
 
 export const GET: APIRoute = handle(async ({ request }) => {
   const c = await caller();
   allow(c, 'player', 40);
   const id = cleanId(new URL(request.url).searchParams.get('transcription'));
-  const { s, tx } = await visible(c, id);
+  const { s, tx } = await visible(c, id, previewing(c, request));
   return cached(`player|${s.instanceId}|${id}`, 5 * 60_000, async () => {
     const vs = new VocalStack(s.apiKey);
     const [token, snap, row] = await Promise.all([
