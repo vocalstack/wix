@@ -1,0 +1,20 @@
+import React, { type FC } from 'react';
+import { ChoiceProp, ColorProp, Shell, TagProp, ToggleProp } from '../../../../site/panel';
+
+const Panel: FC = () => (
+  <Shell help="The finished transcriptions with this tag, newest first. One plays at a time.">
+    <TagProp />
+    <ChoiceProp
+      name="limit"
+      label="Items"
+      fallback="20"
+      options={['5', '10', '20', '50'].map((n) => ({ id: n, value: `Up to ${n}` }))}
+    />
+    <ToggleProp name="transcript" label="Show the transcript" />
+    <ToggleProp name="timestamps" label="Show times" />
+    <ToggleProp name="speakers" label="Show speakers" />
+    <ColorProp name="accent" label="Accent color" />
+  </Shell>
+);
+
+export default Panel;
