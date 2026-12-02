@@ -9,6 +9,19 @@ export class ApiError extends Error {
   }
 }
 
+let authorization: (() => Promise<string>) | null = null;
+
+export function setAuthorization(fn: () => Promise<string>): void {
+  authorization = fn;
+}
+
+export async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  if (!authorization) return httpClient.fetchWithAuth(url, init);
+  const headers = new Headers(init.headers);
+  headers.set('Authorization', await authorization());
+  return fetch(url, { ...init, headers });
+}
+
 export function apiUrl(path: string): string {
   return `${origin}${base}${path.replace(/^\/+/, '')}`;
 }
@@ -16,7 +29,7 @@ export function apiUrl(path: string): string {
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown; query?: Record<string, string | number | boolean | undefined | null> } = {}): Promise<T> {
   const u = new URL(apiUrl(path));
   for (const [k, v] of Object.entries(init.query ?? {})) if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, String(v));
-  const res = await httpClient.fetchWithAuth(u.toString(), {
+  const res = await authFetch(u.toString(), {
     method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
     headers: init.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,

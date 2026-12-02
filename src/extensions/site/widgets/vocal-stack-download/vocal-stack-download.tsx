@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { httpClient } from '@wix/essentials';
 import { element } from '../../../../site/element';
 import { Frame, Status, useEditor } from '../../../../site/Frame';
 import { list } from '../../../../site/core';
-import { apiUrl } from '../../../../shared/api';
+import { apiUrl, authFetch } from '../../../../shared/api';
 import ui from '../../../../site/ui.module.css';
 
 type Props = { transcription?: string; formats?: string; label?: string; accent?: string };
@@ -26,7 +25,7 @@ function Download(p: Props) {
       const u = new URL(apiUrl('public/download'));
       u.searchParams.set('transcription', id);
       u.searchParams.set('format', format);
-      const res = await httpClient.fetchWithAuth(u.toString());
+      const res = await authFetch(u.toString());
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || 'This download is not available right now.');
