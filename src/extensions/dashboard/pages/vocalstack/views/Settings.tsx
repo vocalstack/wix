@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { dashboard } from '@wix/dashboard';
 import { Avatar, Box, Button, Card, Cell, Checkbox, Dropdown, FormField, Heading, Input, Layout, NumberInput, Text, TextButton, ToggleSwitch } from '@wix/design-system';
 import { validCustomKey, type MetaMapping } from '../../../../../shared/metadata';
@@ -19,6 +19,10 @@ function money(n: number | null | undefined): string {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
 }
 
+function stable(v: unknown): string {
+  return JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+}
+
 function minutes(s: number | undefined): string {
   const m = Math.round((s ?? 0) / 60);
   return `${m} min`;
@@ -29,11 +33,19 @@ export default function Settings({ status, onChange }: { status: Status; onChang
   const languages = useLanguages();
   const tags = useTags();
   const [values, setValues] = useState<SiteSettings>(status.settings);
+  const [base, setBase] = useState<SiteSettings>(status.settings);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const dirty = useMemo(() => JSON.stringify(values) !== JSON.stringify(status.settings), [values, status.settings]);
+  const dirty = useMemo(() => stable(values) !== stable(base), [values, base]);
 
-  useEffect(() => setValues(status.settings), [status.settings]);
+  const baseRef = useRef(base);
+  baseRef.current = base;
+
+  useEffect(() => {
+    const before = stable(baseRef.current);
+    setBase(status.settings);
+    setValues((cur) => (stable(cur) === before ? status.settings : cur));
+  }, [status.settings]);
 
   useEffect(() => {
     const { remove } = dashboard.onBeforeUnload((e) => {
@@ -49,7 +61,11 @@ export default function Settings({ status, onChange }: { status: Status; onChang
     setBusy('save');
     setError('');
     try {
-      await api('settings', { method: 'PUT', body: values });
+      const sent = stable(values);
+      const saved = await api<SiteSettings>('settings', { method: 'PUT', body: values });
+      const next = saved && typeof saved === 'object' ? saved : values;
+      setBase(next);
+      setValues((cur) => (stable(cur) === sent ? next : cur));
       toast('Settings saved.');
       onChange();
     } catch (e) {
@@ -89,7 +105,7 @@ export default function Settings({ status, onChange }: { status: Status; onChang
   const setMeta = (patch: Partial<MetaMapping>) => setValues((x) => ({ ...x, metadata: { ...x.metadata, ...patch } }));
   const meta = values.metadata;
   const [tagText, setTagText] = useState(meta.tags.join(', '));
-  useEffect(() => setTagText(status.settings.metadata.tags.join(', ')), [status.settings.metadata.tags]);
+  useEffect(() => setTagText(meta.tags.join(', ')), [base.metadata.tags]);
   const badKeys = meta.custom.filter((c) => c.key && !validCustomKey(c.key)).map((c) => c.key);
   const source = (label: string, k: 'externalId' | 'externalUrl' | 'recordedAt' | 'description', on: string, onLabel: string, info: string) => (
     <Cell span={6}>
@@ -117,7 +133,10 @@ export default function Settings({ status, onChange }: { status: Status; onChang
   const saveButtons = (
     <>
       {dirty && (
-        <Button priority="secondary" onClick={() => setValues(status.settings)} disabled={Boolean(busy)}>
+        <Button priority="secondary" onClick={() => {
+            setValues(base);
+            setTagText(base.metadata.tags.join(', '));
+          }} disabled={Boolean(busy)}>
           Discard changes
         </Button>
       )}
