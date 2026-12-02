@@ -1,0 +1,120 @@
+# Checks and releases the Wix app.
+#
+# - Every push to main and every pull request: types and unit tests; with the
+#   WIX_API_KEY secret, also the Wix build (it needs the app's environment,
+#   pulled from Wix with that key).
+# - A push to main whose package.json carries a version with no v<version> tag
+#   yet also releases that version to Wix (wix app release: a major version when
+#   the first number changed since the last tag, else a minor one), then tags
+#   v<version> and makes the GitHub release. Bump "version" in package.json to
+#   ship. A manual run releases the version on main if it has no tag yet.
+#   Needs the WIX_API_KEY secret (a Wix account API key with access to the app);
+#   without it the release is skipped with a warning.
+#
+# The first App Market listing and its review are done once by hand in the app's
+# dashboard on dev.wix.com; every later release goes out from here.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Wix build
+        if: env.WIX_API_KEY != ''
+        env:
+          CI: '1'
+        run: |
+          npx wix login --api-key "$WIX_API_KEY" </dev/null
+          npx wix app env pull </dev/null
+          npm run build </dev/null
+
+  version:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      type: ${{ steps.v.outputs.type }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+            echo "v$v is already released"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          last=$(git tag -l 'v*' --sort=-v:refname | head -1)
+          type=minor
+          if [ -z "$last" ] || [ "${v%%.*}" != "$(echo "${last#v}" | cut -d. -f1)" ]; then type=major; fi
+          echo "releasing v$v as a $type version (last tag: ${last:-none})"
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: [check, version]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
+      CI: '1'
+    steps:
+      - name: Key present
+        id: key
+        run: |
+          if [ -z "$WIX_API_KEY" ]; then
+            echo "::warning::No WIX_API_KEY secret: v${{ needs.version.outputs.version }} is not released"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Release to Wix
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          npm ci
+          npx wix login --api-key "$WIX_API_KEY" </dev/null
+          npx wix app env pull </dev/null
+          npx wix app release --version-type "${{ needs.version.outputs.type }}" --comment "v${{ needs.version.outputs.version }} ${GITHUB_SHA::7}" </dev/null
+      - name: Tag and GitHub release
+        if: steps.key.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="v${{ needs.version.outputs.version }}"
+          gh release view "$v" >/dev/null 2>&1 || gh release create "$v" --target "$GITHUB_SHA" --title "$v" --generate-notes
