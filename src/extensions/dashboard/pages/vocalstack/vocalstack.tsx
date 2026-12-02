@@ -15,12 +15,16 @@ import Media from './views/Media';
 import NewTranscription from './views/NewTranscription';
 import Settings from './views/Settings';
 import Transcriptions from './views/Transcriptions';
+import WidgetEditor from './views/WidgetEditor';
+import Widgets from './views/Widgets';
+import { widgetSpec } from '../../../../shared/widgets';
 
-const ROOTS = ['media', 'transcriptions', 'broadcasts', 'live', 'settings', 'connected'];
+const ROOTS = ['media', 'transcriptions', 'broadcasts', 'live', 'widgets', 'settings', 'connected'];
 const TABS = [
   { id: 'media', title: 'Media' },
   { id: 'transcriptions', title: 'Transcriptions' },
   { id: 'broadcasts', title: 'Broadcasts' },
+  { id: 'widgets', title: 'Widgets' },
   { id: 'settings', title: 'Settings' },
 ];
 
@@ -129,6 +133,8 @@ const VocalStackPage: FC = () => {
     else if (root === 'broadcasts' && a) body = <BroadcastDetail id={a} />;
     else if (root === 'broadcasts') body = <Broadcasts />;
     else if (root === 'live' && a) body = <Live broadcastId={a} defaults={s} />;
+    else if (root === 'widgets' && a && widgetSpec(a)) body = <WidgetEditor key={a} spec={widgetSpec(a)!} setupId={new URLSearchParams(loc.search).get('setup') ?? ''} status={status} onStatus={load} />;
+    else if (root === 'widgets') body = <Widgets status={status} />;
     else if (root === 'settings') body = <Settings status={status} onChange={load} />;
     else body = <Media />;
   }
