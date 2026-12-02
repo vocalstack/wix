@@ -36,14 +36,22 @@ export function forgetCached(prefix: string): void {
 
 const counts = new Map<string, { window: number; n: number }>();
 
-export function allow(c: Caller, bucket: string, limit: number, windowS = 60): void {
-  const w = Math.floor(Date.now() / 1000 / windowS);
-  const key = `${c.instanceId}|${c.subjectId}|${bucket}`;
+const SITE_FACTOR = 20;
+
+function bump(key: string, w: number): number {
   const cur = counts.get(key);
   const n = cur && cur.window === w ? cur.n + 1 : 1;
-  if (counts.size > 5000) counts.clear();
   counts.set(key, { window: w, n });
-  if (n > limit) throw new HttpError(429, 'That was a lot of requests. Wait a minute and try again.', 'too_many');
+  return n;
+}
+
+export function allow(c: Caller, bucket: string, limit: number, windowS = 60): void {
+  const w = Math.floor(Date.now() / 1000 / windowS);
+  if (counts.size > 5000) counts.clear();
+  const mine = bump(`${c.instanceId}|${c.subjectId || c.kind}|${bucket}`, w);
+  const all = bump(`${c.instanceId}|*|${bucket}`, w);
+  if (mine > limit) throw new HttpError(429, 'That was a lot of requests. Wait a minute and try again.', 'too_many');
+  if (all > limit * SITE_FACTOR) throw new HttpError(429, 'This site is busy. Wait a minute and try again.', 'too_many');
 }
 
 export type Lang = { code: string; name: string; native: string; voice: boolean };
@@ -64,7 +72,7 @@ export async function languages(): Promise<{ all: Map<string, Lang & { translati
 }
 
 export async function offered(s: Site): Promise<Lang[]> {
-  const own = (s.settings as unknown as { listenLanguages?: unknown }).listenLanguages;
+  const own = s.settings.listenLanguages;
   const want = Array.isArray(own) && own.length ? own.map(String) : DEFAULT_LISTEN;
   let all: Map<string, Lang & { translation: boolean }>;
   try {
@@ -102,6 +110,7 @@ function isPublic(s: Site, t: TagInfo): boolean {
 export async function publicTag(s: Site & { apiKey: string }, wanted: string): Promise<TagInfo> {
   const w = wanted.trim().toLowerCase();
   if (!w) throw new HttpError(400, 'Choose a tag for this widget in the Editor.', 'no_tag');
+  if (!s.settings.limits.publicTags.length) throw new HttpError(404, 'This tag is not published on this site.', 'tag_not_public');
   const tag = (await accountTags(s)).find((t) => t.id.toLowerCase() === w || t.name.toLowerCase() === w);
   if (!tag || !isPublic(s, tag)) throw new HttpError(404, 'This tag is not published on this site.', 'tag_not_public');
   return tag;
@@ -114,6 +123,7 @@ export async function transcriptionOf(s: Site & { apiKey: string }, id: string):
 export async function visible(c: Caller, id: string): Promise<{ s: Site & { apiKey: string }; tx: any }> {
   const s = await connected(c.instanceId);
   const published = await publishedTranscription(c.instanceId, id).catch(() => false);
+  if (!published && !s.settings.limits.publicTags.length) throw notAvailable();
   let tx: any;
   try {
     tx = await transcriptionOf(s, id);
@@ -121,6 +131,7 @@ export async function visible(c: Caller, id: string): Promise<{ s: Site & { apiK
     if (e instanceof HttpError && (e.status === 404 || e.status === 403 || e.status === 400)) throw notAvailable();
     throw e;
   }
+  if ((tx?.lifecycle && tx.lifecycle !== 'active') || tx?.blocked) throw notAvailable();
   if (published) return { s, tx };
   const tags: TagInfo[] = (tx?.tags ?? []).map((t: any) => ({ id: String(t.id), name: String(t.name ?? '') }));
   if (tags.some((t) => isPublic(s, t))) return { s, tx };
@@ -196,13 +207,13 @@ export function today(): string {
 }
 
 export async function sign(c: Caller, data: Record<string, unknown>, ttlS: number): Promise<string> {
-  return seal(c.instanceId, JSON.stringify({ ...data, who: c.subjectId || c.kind, exp: Math.floor(Date.now() / 1000) + ttlS }));
+  return seal(c.instanceId, JSON.stringify({ ...data, who: c.subjectId || c.kind, exp: Math.floor(Date.now() / 1000) + ttlS }), 'ticket');
 }
 
 export async function verify<T extends Record<string, unknown>>(c: Caller, token: unknown, kind: string): Promise<T> {
   let data: any;
   try {
-    data = JSON.parse(await open(c.instanceId, typeof token === 'string' ? token : ''));
+    data = JSON.parse(await open(c.instanceId, typeof token === 'string' ? token : '', 'ticket'));
   } catch {
     throw new HttpError(400, 'This has expired. Reload the page.', 'bad_session');
   }

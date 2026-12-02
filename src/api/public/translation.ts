@@ -10,6 +10,7 @@ export const GET: APIRoute = handle(async ({ request }) => {
   const q = new URL(request.url).searchParams;
   const id = cleanId(q.get('transcription'));
   const lang = String(q.get('lang') ?? '');
+  allow(c, 'translation-read', 60);
   const { s } = await visible(c, id);
   const langs = await offered(s);
   const l = langs.find((x) => x.code === lang);

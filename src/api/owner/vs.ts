@@ -4,6 +4,7 @@ import { forgetTranscriptionJob } from '../../server/media';
 import { messageOf, vsRequest, type Query } from '../../server/proxy';
 import { connected } from '../../server/sites';
 import { findTranscript, removeTranscript, syncTranscript } from '../../server/transcripts';
+import { forgetCached } from '../../server/widgets';
 
 const ALLOW: Record<string, string[]> = {
   GET: [
@@ -101,10 +102,11 @@ export const POST: APIRoute = handle(async ({ request }) => {
     return Response.json({ error: m.message, code: m.code, details: data?.data?.details ?? null }, { status: m.status });
   }
   if (method !== 'GET') {
-    const purged = path.match(/^transcriptions\/([A-Za-z0-9_-]+)\/purge$/);
-    if (purged) {
-      await removeTranscript(purged[1]).catch(() => undefined);
-      await forgetTranscriptionJob(purged[1]).catch(() => undefined);
+    const gone = path.match(/^transcriptions\/([A-Za-z0-9_-]+)\/(purge|archive)$/);
+    if (gone) {
+      await removeTranscript(gone[1]).catch(() => undefined);
+      if (gone[2] === 'purge') await forgetTranscriptionJob(gone[1]).catch(() => undefined);
+      forgetCached(`tx|${me.instanceId}|${gone[1]}`);
     } else {
       const resync = str(b.resync, 100);
       if (resync && s.settings.copyToCms && (await findTranscript(resync))) {

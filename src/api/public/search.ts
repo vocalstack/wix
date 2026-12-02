@@ -6,6 +6,7 @@ import { allow, cached, publicTag } from '../../server/widgets';
 
 export const GET: APIRoute = handle(async ({ request }) => {
   const c = await caller();
+  allow(c, 'search-read', 60);
   const p = new URL(request.url).searchParams;
   const q = String(p.get('q') ?? '').replace(/\s+/g, ' ').trim();
   if (q.length < 2 || q.length > 120) throw new HttpError(400, 'Search for two or more characters.', 'bad_query');

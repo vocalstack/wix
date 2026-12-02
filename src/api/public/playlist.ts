@@ -6,6 +6,7 @@ import { allow, cached, publicTag } from '../../server/widgets';
 
 export const GET: APIRoute = handle(async ({ request }) => {
   const c = await caller();
+  allow(c, 'playlist-read', 60);
   const p = new URL(request.url).searchParams;
   const limit = Math.min(50, Math.max(1, Number(p.get('limit')) || 20));
   const s = await connected(c.instanceId);

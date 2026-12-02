@@ -155,7 +155,7 @@ export default function Detail({ id, status }: { id: string; status: Status }) {
       await vs(`transcriptions/${seg(id)}/${action}`, { method: 'POST', resync: resync ? id : undefined });
       if (action === 'restore') await load();
       else {
-        toast(action === 'archive' ? 'Archived.' : 'Deleted.');
+        toast(action === 'archive' ? 'Archived. It is no longer shown on your site.' : 'Deleted.');
         go('/transcriptions');
       }
     } catch (e) {
