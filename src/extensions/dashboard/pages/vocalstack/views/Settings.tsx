@@ -4,6 +4,7 @@ import { Avatar, Box, Button, Card, Cell, Checkbox, Dropdown, FormField, Heading
 import { validCustomKey, type MetaMapping } from '../../../../../shared/metadata';
 import { api, confirm, errorMessage, languageOptions, SPEAKER_OPTIONS, toast, useLanguages, useTags, type SiteSettings, type Status, type Who } from '../lib/client';
 import { startConnect } from '../lib/connect';
+import MetadataFields from './MetadataFields';
 import { useNav } from '../nav';
 import { Actions, ErrorBox, Muted, Note, Screen, Section, Stack } from '../ui';
 
@@ -265,6 +266,8 @@ export default function Settings({ status, onChange }: { status: Status; onChang
                 {toggle(meta.labelsAsTags, (v) => setMeta({ labelsAsTags: v }), 'Use the file’s labels as tags', 'Labels you gave the file in the Media Manager become VocalStack tags.')}
               </Stack>
             </Section>
+
+            <MetadataFields />
 
             <Section title="Widgets" subtitle="Who may use the Record and Upload widgets on your site, and how much.">
               <Stack gap="SP5">

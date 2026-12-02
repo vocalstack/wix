@@ -6,6 +6,8 @@ import { seconds, type Tx } from '../lib/format';
 import { useNav } from '../nav';
 import { Actions, ErrorBox, Muted, Note, Screen, Section, Stack } from '../ui';
 import { LiveRecorder } from './LiveRecorder';
+import { buildPatch, metadataError, patchIsEmpty, problems, type Draft, type MetadataPatch } from '../lib/metadata';
+import { MetadataForm, useFields } from './detail/MetadataInputs';
 
 type Probe = { ok: boolean; kind: string; title?: string | null; durationS?: number | null; problem?: string | null; media?: { url: string; title?: string | null }[]; siteName?: string | null; error?: string };
 
@@ -32,9 +34,25 @@ export default function NewTranscription({ defaults }: { defaults: SiteSettings 
   const [to, setTo] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const { fields } = useFields();
+  const [showMeta, setShowMeta] = useState(false);
+  const [meta, setMeta] = useState<Draft>({});
+  const [metaErrors, setMetaErrors] = useState<Record<string, string>>({});
   const [recording, setRecording] = useState<{ stream: MediaStream; transcriptionId: string; streamUrl: string } | null>(null);
 
   const done = (id: string) => go(`/transcriptions/${id}`, true);
+
+  const metadata = (): MetadataPatch | null | false => {
+    if (!showMeta || !fields?.length) return null;
+    const found = problems(meta, fields);
+    setMetaErrors(found);
+    if (Object.keys(found).length) {
+      setError('Some metadata needs fixing before it can be sent.');
+      return false;
+    }
+    const p = buildPatch({}, meta, fields);
+    return patchIsEmpty(p) ? null : p;
+  };
 
   const check = async () => {
     setBusy('probe');
@@ -62,6 +80,8 @@ export default function NewTranscription({ defaults }: { defaults: SiteSettings 
       setError('Write the part to transcribe as times, such as 1:30 and 12:00, the end after the start.');
       return;
     }
+    const md = metadata();
+    if (md === false) return;
     setBusy('link');
     setError('');
     try {
@@ -77,21 +97,24 @@ export default function NewTranscription({ defaults }: { defaults: SiteSettings 
       const urls = probe?.media?.length ? probe.media.map((m) => m.url) : [url.trim()];
       let first: string | null = null;
       for (const u of urls) {
-        const t = await vs<Tx>('transcriptions', {
+        const m: MetadataPatch | null = md && first && md.externalId ? { ...md, externalId: undefined } : md;
+        const t: Tx = await vs<Tx>('transcriptions', {
           method: 'POST',
           idempotent: true,
-          body: { url: u, ...(name.trim() ? { name: name.trim() } : {}), ...part, settings: settingsOf(language, speakers, summary) },
+          body: { url: u, ...(name.trim() ? { name: name.trim() } : {}), ...part, settings: settingsOf(language, speakers, summary), ...(m ? { metadata: m } : {}) },
         });
         first ??= t.id;
       }
       if (first) done(first);
     } catch (e) {
-      setError(errorMessage(e));
+      setError(md ? metadataError(e, md) : errorMessage(e));
       setBusy('');
     }
   };
 
   const live = async () => {
+    const md = metadata();
+    if (md === false) return;
     setBusy('live');
     setError('');
     const browser = liveSource !== 'stream';
@@ -109,7 +132,7 @@ export default function NewTranscription({ defaults }: { defaults: SiteSettings 
       const t = await vs<Tx>('transcriptions/live', {
         method: 'POST',
         idempotent: true,
-        body: { name: name.trim() || 'Live transcription', source: browser ? { kind: 'mic' } : { kind: 'stream', url: url.trim() }, settings: settingsOf(language, speakers, summary) },
+        body: { name: name.trim() || 'Live transcription', source: browser ? { kind: 'mic' } : { kind: 'stream', url: url.trim() }, settings: settingsOf(language, speakers, summary), ...(md ? { metadata: md } : {}) },
       });
       const grant = await vs<{ streamUrl?: string }>(`transcriptions/${seg(t.id)}/start`, { method: 'POST', idempotent: true, body: {} });
       if (browser && stream && grant.streamUrl) {
@@ -120,7 +143,7 @@ export default function NewTranscription({ defaults }: { defaults: SiteSettings 
       done(t.id);
     } catch (e) {
       stream?.getTracks().forEach((x) => x.stop());
-      setError(errorMessage(e));
+      setError(md ? metadataError(e, md) : errorMessage(e));
       setBusy('');
     }
   };
@@ -282,6 +305,13 @@ export default function NewTranscription({ defaults }: { defaults: SiteSettings 
                   <ToggleSwitch checked={summary} onChange={(e) => setSummary(e.target.checked)} />
                   <Text>Write a title and summary</Text>
                 </Box>
+                {(fields?.length ?? 0) > 0 && (
+                  <Box gap="SP3" verticalAlign="middle">
+                    <ToggleSwitch checked={showMeta} onChange={(e) => setShowMeta(e.target.checked)} />
+                    <Text>Add metadata, such as when and where it was recorded</Text>
+                  </Box>
+                )}
+                {showMeta && fields && <MetadataForm fields={fields} draft={meta} onChange={setMeta} errors={metaErrors} />}
                 <ErrorBox error={error} onClose={() => setError('')} />
                 <Actions>
                   <TextButton skin="dark" onClick={() => go('/transcriptions')}>

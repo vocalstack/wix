@@ -33,6 +33,7 @@ const ALLOW: Record<string, string[]> = {
   ],
   POST: [
     'tags',
+    'metadata-fields',
     'tags/{id}/transcriptions',
     'corrections/{id}/revert',
     'transcriptions',
@@ -59,9 +60,9 @@ const ALLOW: Record<string, string[]> = {
     'broadcasts/{id}/audio-sources',
     'broadcasts/{id}/share-links',
   ],
-  PATCH: ['tags/{id}', 'transcriptions/{id}', 'broadcasts/{id}', 'share-links/{id}'],
+  PATCH: ['tags/{id}', 'metadata-fields/{id}', 'transcriptions/{id}', 'broadcasts/{id}', 'share-links/{id}'],
   PUT: ['transcriptions/{id}/broadcasts/{id}', 'transcriptions/{id}/appearances/{id}'],
-  DELETE: ['tags/{id}', 'transcriptions/{id}/broadcasts/{id}', 'broadcasts/{id}/audio-sources/{id}', 'share-links/{id}'],
+  DELETE: ['tags/{id}', 'metadata-fields/{id}', 'transcriptions/{id}/broadcasts/{id}', 'broadcasts/{id}/audio-sources/{id}', 'share-links/{id}'],
 };
 
 const PATTERNS: Record<string, RegExp[]> = Object.fromEntries(
@@ -85,7 +86,7 @@ export const POST: APIRoute = handle(async ({ request }) => {
   const idem = str(b.idempotencyKey, 200);
   if (idem) headers['Idempotency-Key'] = idem;
   const query: Query = {};
-  for (const [k, v] of Object.entries(b.query ?? {})) if (/^[A-Za-z0-9_[\]]{1,40}$/.test(k)) query[k] = v;
+  for (const [k, v] of Object.entries(b.query ?? {})) if (/^[A-Za-z0-9_[\]]{1,60}$/.test(k)) query[k] = v;
   const res = await vsRequest(s.apiKey, method, path, { query, body: b.body, headers });
   const type = res.headers.get('content-type') ?? '';
   if (res.ok && !type.includes('json')) {
@@ -102,6 +103,7 @@ export const POST: APIRoute = handle(async ({ request }) => {
     const m = messageOf(res.status, data);
     return Response.json({ error: m.message, code: m.code, details: data?.data?.details ?? null }, { status: m.status });
   }
+  if (method !== 'GET' && path.startsWith('metadata-fields')) forgetCached(`fields|${me.instanceId}`);
   if (method !== 'GET') {
     const gone = path.match(/^transcriptions\/([A-Za-z0-9_-]+)\/(purge|archive)$/);
     if (gone) {
