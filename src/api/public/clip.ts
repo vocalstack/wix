@@ -2,6 +2,7 @@ import type { APIRoute } from '@wix/custom-extensions/types';
 import { caller, handle, HttpError } from '../../server/http';
 import { VocalStack } from '../../server/vocalstack';
 import { allow, audioUrl, cached, cleanId, mediaToken, seconds, sentences, visible, previewing } from '../../server/widgets';
+import { transcriptionTitle } from '../../shared/widgets';
 
 export const GET: APIRoute = handle(async ({ request }) => {
   const c = await caller();
@@ -19,5 +20,5 @@ export const GET: APIRoute = handle(async ({ request }) => {
     const mid = (x.start + x.end) / 2;
     return mid >= start && mid <= end;
   }).map((x) => x.text).join(' ');
-  return { title: String(tx?.title || tx?.name || ''), audioUrl: audioUrl(id, await mediaToken(s, id)), start, end, text };
+  return { title: transcriptionTitle(tx), audioUrl: audioUrl(id, await mediaToken(s, id)), start, end, text };
 });

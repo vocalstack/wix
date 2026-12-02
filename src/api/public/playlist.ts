@@ -4,6 +4,7 @@ import { connected } from '../../server/sites';
 import { VocalStack } from '../../server/vocalstack';
 import { allow, cached, publicTag, previewing } from '../../server/widgets';
 import { parseFilter } from '../../shared/metadata';
+import { transcriptionTitle } from '../../shared/widgets';
 
 export const GET: APIRoute = handle(async ({ request }) => {
   const c = await caller();
@@ -23,7 +24,7 @@ export const GET: APIRoute = handle(async ({ request }) => {
       if (live ? t?.state !== 'finalized' : t?.job?.state !== 'done') continue;
       const job = t?.job ?? {};
       const length = live ? Number(t?.durationS ?? 0) : Math.max(0, Number(job?.crop?.endS ?? job?.source?.durationS ?? t?.durationS ?? 0) - Number(job?.crop?.startS ?? 0));
-      items.push({ id: String(t.id), title: String((live && t?.title) || t?.name || ''), duration: Math.round(length), date: String(t?.startedAt ?? t?.createdAt ?? '') });
+      items.push({ id: String(t.id), title: transcriptionTitle(t), duration: Math.round(length), date: String(t?.startedAt ?? t?.createdAt ?? '') });
     }
     return { tag: tag.name, items };
   });

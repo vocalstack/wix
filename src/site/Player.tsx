@@ -7,6 +7,7 @@ import { reconnecting, type Socket } from './socket';
 import LiveAudio, { liveAudioSupported } from './live-audio';
 import VoiceQueue from './voice-queue';
 import ui from './ui.module.css';
+import { transcriptionTitle } from '../shared/widgets';
 
 export type Show = { transcript: boolean; timestamps: boolean; speakers: boolean; languages: string[]; details?: boolean };
 
@@ -314,7 +315,8 @@ export function BroadcastPlayer({ code, show }: { code: string; show: Show }) {
       } else if (tid) {
         setIsLive(false);
         setLastId(tid);
-        setStatus({ text: t?.title || t?.name ? `Last broadcast: ${t.title || t.name}` : 'Not live right now. Here is the last broadcast.', error: false });
+        const named = transcriptionTitle(t);
+        setStatus({ text: named ? `Last broadcast: ${named}` : 'Not live right now. Here is the last broadcast.', error: false });
         vsGet(base, `/v1/transcriptions/${encodeURIComponent(tid)}/transcript`, { shareCode: code })
           .then((snap) => {
             if (!on) return;

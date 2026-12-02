@@ -185,3 +185,12 @@ export function cleanProps(id: string, input: unknown): Record<string, string> {
 }
 
 export type Setup = { id: string; widget: WidgetId; name: string; props: Record<string, string>; updatedAt: string };
+
+export function transcriptionTitle(tx: unknown, ...fallbacks: unknown[]): string {
+  const t = (tx ?? {}) as { name?: unknown; title?: unknown };
+  for (const v of [t.name, t.title, ...fallbacks]) {
+    const s = typeof v === 'string' ? v.trim() : '';
+    if (s) return s;
+  }
+  return '';
+}

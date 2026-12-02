@@ -5,6 +5,7 @@ import { site } from './sites';
 import { VocalStack } from './vocalstack';
 import { metadataFields } from './metadata';
 import { publicColumns } from '../shared/metadata';
+import { transcriptionTitle } from '../shared/widgets';
 
 export type TranscriptRow = {
   _id?: string;
@@ -136,7 +137,7 @@ export async function syncTranscript(
   const row: TranscriptRow = {
     ...(existing ?? {}),
     transcriptionId,
-    title: String(tx?.title || tx?.name || existing?.title || 'Transcription'),
+    title: transcriptionTitle(tx, ready ? sum?.title : '', existing?.title) || 'Transcription',
     code: String(tx?.code ?? ''),
     status: String(tx?.job?.state ?? tx?.state ?? ''),
     language: String(tx?.spokenLanguage ?? tx?.settings?.spokenLanguage ?? sentences[0]?.['language' as keyof Sentence] ?? ''),

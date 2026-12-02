@@ -4,6 +4,7 @@ import { findTranscript } from '../../server/transcripts';
 import { VocalStack } from '../../server/vocalstack';
 import { publicMetadata } from '../../server/metadata';
 import { allow, audioUrl, cached, cleanId, mediaToken, sentences, visible, previewing } from '../../server/widgets';
+import { transcriptionTitle } from '../../shared/widgets';
 
 export const GET: APIRoute = handle(async ({ request }) => {
   const c = await caller();
@@ -22,7 +23,7 @@ export const GET: APIRoute = handle(async ({ request }) => {
     const video = fileUrl ? String(row?.mediaType ?? '').startsWith('video') : false;
     return {
       transcriptionId: id,
-      title: String(tx?.title || tx?.name || row?.title || ''),
+      title: transcriptionTitle(tx, row?.title, row?.summaryTitle),
       duration: Number(tx?.durationS ?? 0),
       audioUrl: audioUrl(id, token),
       mediaUrl: fileUrl,
