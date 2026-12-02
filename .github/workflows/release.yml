@@ -11,6 +11,10 @@
 #   Needs the WIX_API_KEY secret (a Wix account API key with access to the app);
 #   without it the release is skipped with a warning.
 #
+# Wix's share-URL service refuses API keys (403 even with every account
+# permission), so the release uses the app's existing dev share URL id
+# (WIX_SHARE_URL_ID) instead of asking for it.
+#
 # The first App Market listing and its review are done once by hand in the app's
 # dashboard on dev.wix.com; every later release goes out from here.
 name: Release
@@ -86,6 +90,7 @@ jobs:
       contents: write
     env:
       WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
+      WIX_SHARE_URL_ID: 61b7dbb4-a601-4927-8a32-ac212c40c9e4
       CI: '1'
     steps:
       - name: Key present
@@ -111,6 +116,7 @@ jobs:
           npx wix login --api-key "$WIX_API_KEY" </dev/null
           npx wix app env pull </dev/null
           npm run build </dev/null
+          grep -rl 'getOrCreateDevShareUrlId = async (appId) => {' node_modules/@wix | xargs sed -i 's#getOrCreateDevShareUrlId = async (appId) => {#getOrCreateDevShareUrlId = async (appId) => { if (process.env.WIX_SHARE_URL_ID) return process.env.WIX_SHARE_URL_ID;#'
           npx wix app release --version-type "${{ needs.version.outputs.type }}" --comment "v${{ needs.version.outputs.version }} ${GITHUB_SHA::7}" </dev/null
       - name: Tag and GitHub release
         if: steps.key.outputs.ok == 'true'
