@@ -2,7 +2,7 @@ import React, { type FC } from 'react';
 import { ChoiceProp, ColorProp, Shell, TagProp, ToggleProp } from '../../../../site/panel';
 
 const Panel: FC = () => (
-  <Shell help="The finished transcriptions with this tag, newest first. One plays at a time.">
+  <Shell widget="playlist" help="The finished transcriptions with this tag, newest first. One plays at a time.">
     <TagProp />
     <ChoiceProp
       name="limit"

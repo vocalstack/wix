@@ -4,7 +4,7 @@ import { ChoiceProp, ColorProp, Note, Shell, TextProp, ToggleProp, Transcription
 const Panel: FC = () => {
   const [source] = useProp('source', 'transcription');
   return (
-    <Shell help="Listeners can pick another language from the languages set on the VocalStack dashboard page. Translations and spoken lines are billed to the site’s VocalStack account.">
+    <Shell widget="player" help="Listeners can pick another language from the languages set on the VocalStack dashboard page. Translations and spoken lines are billed to the site’s VocalStack account.">
       <ChoiceProp
         name="source"
         label="Play"

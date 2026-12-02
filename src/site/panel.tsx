@@ -3,15 +3,26 @@ import { inputs, widget } from '@wix/editor';
 import { Box, Dropdown, FillPreview, FormField, Input, SectionHelper, SidePanel, Text, ToggleSwitch, WixDesignSystemProvider } from '@wix/design-system';
 import '@wix/design-system/styles.global.css';
 import { api } from './core';
+import { widgetSpec, type WidgetId } from '../shared/widgets';
+
+const reloads = new Set<() => void>();
 
 export function useProp(name: string, fallback = ''): [string, (v: string) => void] {
   const [value, setValue] = useState(fallback);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    const again = () => setRound((r) => r + 1);
+    reloads.add(again);
+    return () => {
+      reloads.delete(again);
+    };
+  }, []);
   useEffect(() => {
     widget
       .getProp(name)
       .then((v) => setValue(v ?? fallback))
       .catch(() => undefined);
-  }, [name]);
+  }, [name, round]);
   const set = (v: string) => {
     setValue(v);
     widget.setProp(name, v).catch(() => undefined);
@@ -19,11 +30,65 @@ export function useProp(name: string, fallback = ''): [string, (v: string) => vo
   return [value, set];
 }
 
-export function Shell({ children, help }: { children: ReactNode; help?: ReactNode }) {
+type SavedSetup = { id: string; name: string; props: Record<string, string> };
+
+function SetupPicker({ kind }: { kind: WidgetId }) {
+  const [setups, setSetups] = useState<SavedSetup[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api<{ setups: SavedSetup[] }>('public/setups', { query: { widget: kind } })
+      .then((r) => setSetups(r.setups ?? []))
+      .catch(() => {
+        setSetups([]);
+        setFailed(true);
+      });
+  }, [kind]);
+  const apply = async (id: string) => {
+    const chosen = setups?.find((x) => x.id === id);
+    const spec = widgetSpec(kind);
+    if (!chosen || !spec) return;
+    setBusy(true);
+    try {
+      await Promise.all(spec.fields.map((f) => widget.setProp(f.name, chosen.props[f.name] ?? '')));
+      setNote(`Applied “${chosen.name}”. Change any option below; the setup itself stays as saved.`);
+    } catch {
+      setNote('The setup could not be applied. Try again.');
+    } finally {
+      setBusy(false);
+      for (const again of reloads) again();
+    }
+  };
+  const options = (setups ?? []).map((x) => ({ id: x.id, value: x.name }));
+  return (
+    <SidePanel.Field>
+      <FormField label="Saved setup" infoContent="Setups are made with a live preview on the VocalStack dashboard page, under Widgets. Choosing one copies its options onto this widget.">
+        <Dropdown
+          placeholder={setups === null ? 'Loading…' : failed ? 'Could not load the setups' : options.length ? 'Apply a saved setup' : 'No saved setups yet'}
+          options={options}
+          selectedId={undefined}
+          disabled={busy || !options.length}
+          onSelect={(o: { id: string | number }) => void apply(String(o.id))}
+          aria-label="Saved setup"
+        />
+      </FormField>
+      <Box paddingTop="SP1">
+        <Text size="tiny" secondary>
+          {note || 'Make one with a live preview on the VocalStack dashboard page → Widgets.'}
+        </Text>
+      </Box>
+    </SidePanel.Field>
+  );
+}
+
+export function Shell({ children, help, widget: kind }: { children: ReactNode; help?: ReactNode; widget?: WidgetId }) {
   return (
     <WixDesignSystemProvider>
       <SidePanel width="300" height="100vh">
         <SidePanel.Content noPadding stretchVertically>
+          {kind ? <SetupPicker kind={kind} /> : null}
+          {kind ? <SidePanel.Divider /> : null}
           {children}
         </SidePanel.Content>
         {help && (

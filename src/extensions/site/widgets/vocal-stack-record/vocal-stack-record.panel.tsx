@@ -2,7 +2,7 @@ import React, { type FC } from 'react';
 import { ChoiceProp, ColorProp, Shell, SPEAKER_OPTIONS, TextProp } from '../../../../site/panel';
 
 const Panel: FC = () => (
-  <Shell help="Who may record, and for how long, is set on the VocalStack dashboard page under Widgets. Recordings are saved in the site’s VocalStack workspace.">
+  <Shell widget="record" help="Who may record, and for how long, is set on the VocalStack dashboard page under Widgets. Recordings are saved in the site’s VocalStack workspace.">
     <TextProp name="label" label="Button text" placeholder="Record" />
     <ChoiceProp
       name="sources"

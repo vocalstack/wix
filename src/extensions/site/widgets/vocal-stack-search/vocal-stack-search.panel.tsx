@@ -2,7 +2,7 @@ import React, { type FC } from 'react';
 import { ChoiceProp, ColorProp, Shell, TagProp, TextProp, ToggleProp } from '../../../../site/panel';
 
 const Panel: FC = () => (
-  <Shell help="Visitors search what was said in the transcriptions with this tag, and play a result from the line that was found.">
+  <Shell widget="search" help="Visitors search what was said in the transcriptions with this tag, and play a result from the line that was found.">
     <TagProp />
     <TextProp name="placeholder" label="Search box text" placeholder="Search what was said" />
     <ChoiceProp
