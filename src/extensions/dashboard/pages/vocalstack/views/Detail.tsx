@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dashboard } from '@wix/dashboard';
-import { Badge, Box, Button, Card, Dropdown, Heading, IconButton, Input, LinearProgressBar, Tabs, Text, TextButton } from '@wix/design-system';
+import { Badge, Box, Button, Card, Cell, Dropdown, IconButton, Input, Layout, LinearProgressBar, Tabs, Text, TextButton } from '@wix/design-system';
 import { Edit } from '@wix/wix-ui-icons-common/lazy';
 import { api, confirm, errorMessage, languageName, languageOptions, seg, toast, useLanguages, vs, type Status } from '../lib/client';
 import { bytes, isRecording, lengthOf, RUNNING, sourceLine, statusOf, titleOf, type Tx } from '../lib/format';
 import { useNav } from '../nav';
-import { ErrorBox, Muted, Note, Spinner, Stack, StatusBadge } from '../ui';
+import { ErrorBox, Fact, host, Muted, Note, Screen, Section, Spinner, Stack, StatusBadge } from '../ui';
 import Corrections from './detail/Corrections';
 import { Export, ShareLinks, Summary, Tags, TxSettings, Voices, Widget } from './detail/Parts';
 import { TranscriptView } from './detail/Transcript';
@@ -20,9 +20,9 @@ function Title({ value, onSave }: { value: string; onSave: (v: string) => Promis
   const [busy, setBusy] = useState(false);
   if (!editing)
     return (
-      <Box gap="SP1" verticalAlign="middle">
-        <Heading size="medium">{value}</Heading>
-        <IconButton size="tiny" priority="tertiary" ariaLabel="Rename" onClick={() => (setDraft(value), setEditing(true))}>
+      <Box gap="SP2" verticalAlign="middle" minWidth={0}>
+        <span>{value}</span>
+        <IconButton size="small" priority="tertiary" ariaLabel="Rename" onClick={() => (setDraft(value), setEditing(true))}>
           <Edit />
         </IconButton>
       </Box>
@@ -39,13 +39,15 @@ function Title({ value, onSave }: { value: string; onSave: (v: string) => Promis
   };
   return (
     <Box gap="SP2" verticalAlign="middle">
-      <Box width="360px">
-        <Input value={draft} maxLength={80} autoFocus onChange={(e) => setDraft(e.target.value)} onEnterPressed={save} onEscapePressed={() => setEditing(false)} />
+      <Box width="420px">
+        <Input size="medium" value={draft} maxLength={80} autoFocus onChange={(e) => setDraft(e.target.value)} onEnterPressed={save} onEscapePressed={() => setEditing(false)} />
       </Box>
       <Button size="small" onClick={save} disabled={busy || !draft.trim()}>
         Save
       </Button>
-      <TextButton onClick={() => setEditing(false)}>Cancel</TextButton>
+      <TextButton skin="dark" onClick={() => setEditing(false)}>
+        Cancel
+      </TextButton>
     </Box>
   );
 }
@@ -67,20 +69,33 @@ export function LiveControls({ id, state, onChange }: { id: string; state: strin
     }
   };
   return (
-    <Stack gap="SP2">
-      <Box gap="SP2" verticalAlign="middle">
-        <Badge size="small" skin={state === 'live' ? 'danger' : 'warning'} uppercase={false}>
-          {state === 'live' ? 'Live' : 'Paused'}
-        </Badge>
-        <Button size="small" priority="secondary" onClick={() => act(state === 'live' ? 'pause' : 'resume')} disabled={Boolean(busy)}>
-          {state === 'live' ? 'Pause' : 'Resume'}
-        </Button>
-        <Button size="small" priority="secondary" skin="destructive" onClick={() => act('stop')} disabled={Boolean(busy)}>
-          {busy === 'stop' ? 'Stopping…' : 'Stop'}
-        </Button>
-      </Box>
-      <ErrorBox error={error} />
-    </Stack>
+    <Card>
+      <Card.Header
+        title={
+          <Box gap="SP2" verticalAlign="middle">
+            <Badge size="small" skin={state === 'live' ? 'danger' : 'warning'} uppercase={false}>
+              {state === 'live' ? 'Live' : 'Paused'}
+            </Badge>
+            <span>{state === 'live' ? 'Recording live' : 'Recording paused'}</span>
+          </Box>
+        }
+        suffix={
+          <Box gap="SP2" verticalAlign="middle">
+            <Button priority="secondary" onClick={() => act(state === 'live' ? 'pause' : 'resume')} disabled={Boolean(busy)}>
+              {state === 'live' ? 'Pause' : 'Resume'}
+            </Button>
+            <Button priority="secondary" skin="destructive" onClick={() => act('stop')} disabled={Boolean(busy)}>
+              {busy === 'stop' ? 'Stopping…' : 'Stop'}
+            </Button>
+          </Box>
+        }
+      />
+      {error ? (
+        <Card.Content>
+          <ErrorBox error={error} />
+        </Card.Content>
+      ) : null}
+    </Card>
   );
 }
 
@@ -214,20 +229,20 @@ export default function Detail({ id, status }: { id: string; status: Status }) {
     }
   };
 
-  const back = (
-    <Box>
-      <TextButton onClick={() => go('/transcriptions')}>← Transcriptions</TextButton>
-    </Box>
-  );
+  const crumbs = [{ label: 'Transcriptions', to: '/transcriptions' }, { label: t ? titleOf(t) : 'Transcription' }];
 
   if (error)
     return (
-      <Stack>
-        {back}
+      <Screen title="Transcription" crumbs={crumbs} back="/transcriptions">
         <ErrorBox error={error} />
-      </Stack>
+      </Screen>
     );
-  if (!t) return <Spinner />;
+  if (!t)
+    return (
+      <Screen title="Transcription" crumbs={crumbs} back="/transcriptions">
+        <Spinner />
+      </Screen>
+    );
 
   const chip = statusOf(t);
   const archived = t.lifecycle === 'archived';
@@ -237,7 +252,10 @@ export default function Detail({ id, status }: { id: string; status: Status }) {
   const playable = recorded && !failed && (t.job?.hasAudio ?? true) && !live;
   const video = Boolean(t.job?.hasVideo);
   const source = t.job?.source;
-  const meta = [sourceLine(t), source?.format, source?.bytes ? bytes(source.bytes) : null, lengthOf(t) !== '—' ? lengthOf(t) : null, languageName(languages, t.settings?.spokenLanguage ?? t.spokenLanguage)].filter(Boolean).join(' · ');
+  const spoken = languageName(languages, t.settings?.spokenLanguage ?? t.spokenLanguage);
+  const length = lengthOf(t) !== '—' ? lengthOf(t) : null;
+  const where = source?.kind === 'url' ? source.site || host(source.url ?? source.name) : t.live && t.source?.url ? host(t.source.url) : sourceLine(t);
+  const summary = [where, length, spoken].filter(Boolean).join(' · ');
   const translatable = [{ id: '', value: 'As spoken' }, ...languageOptions(languages, { auto: false, filter: (l) => l.translation })];
   const nothing = <Muted>Nothing recorded yet.</Muted>;
 
@@ -250,57 +268,152 @@ export default function Detail({ id, status }: { id: string; status: Status }) {
     { id: 'export', title: 'Export' },
     { id: 'settings', title: 'Settings' },
   ];
+  const tabTitle = tabs.find((x) => x.id === tab)?.title ?? '';
 
-  return (
-    <Stack>
-      {back}
-      <Box verticalAlign="top" gap="SP3">
-        <Box direction="vertical" gap="SP1" flexGrow={1}>
-          <Box gap="SP2" verticalAlign="middle">
-            <Title value={titleOf(t)} onSave={rename} />
-            <StatusBadge chip={chip} />
-            {archived && (
-              <Badge size="small" skin="warning" uppercase={false}>
-                Archived
-              </Badge>
-            )}
-            {cms?.published && (
-              <Badge size="small" skin="neutral" uppercase={false}>
-                In CMS
-              </Badge>
-            )}
-          </Box>
-          <Muted>{meta}</Muted>
-          {cms?.file && <Muted>Media Manager file: {cms.file.name}</Muted>}
-        </Box>
-        <Box gap="SP2">
-          {archived ? (
-            <>
-              <Button priority="secondary" onClick={() => act('restore')} disabled={Boolean(busy)}>
-                Restore
-              </Button>
-              <Button priority="secondary" skin="destructive" onClick={() => act('purge')} disabled={Boolean(busy)}>
-                Delete permanently
-              </Button>
-            </>
-          ) : (
-            <>
-              {copyToCms && recorded && !running && (
-                <Button priority="secondary" onClick={sync} disabled={Boolean(busy)}>
-                  {busy === 'sync' ? 'Copying…' : cms?.published ? 'Sync to CMS' : 'Copy to CMS'}
+  const actions = archived ? (
+    <>
+      <Button priority="secondary" skin="destructive" onClick={() => act('purge')} disabled={Boolean(busy)}>
+        Delete permanently
+      </Button>
+      <Button onClick={() => act('restore')} disabled={Boolean(busy)}>
+        Restore
+      </Button>
+    </>
+  ) : (
+    <>
+      <Button priority="secondary" onClick={() => act('archive')} disabled={Boolean(busy) || Boolean(live)}>
+        Archive
+      </Button>
+      {copyToCms && recorded && !running && (
+        <Button onClick={sync} disabled={Boolean(busy)}>
+          {busy === 'sync' ? 'Copying…' : cms?.published ? 'Sync to CMS' : 'Copy to CMS'}
+        </Button>
+      )}
+    </>
+  );
+
+  const subtitle = (
+    <Box gap="SP2" verticalAlign="middle" style={{ flexWrap: 'wrap' }}>
+      <StatusBadge chip={chip} />
+      {archived && (
+        <Badge size="small" skin="warning" uppercase={false}>
+          Archived
+        </Badge>
+      )}
+      {cms?.published && (
+        <Badge size="small" skin="neutral" uppercase={false}>
+          In CMS
+        </Badge>
+      )}
+      <span>{summary}</span>
+    </Box>
+  );
+
+  const facts = (
+    <Section title="Details">
+      <Stack gap="SP4">
+        <Layout gap="16px">
+          <Cell span={12}>
+            <Fact label="Source">
+              <Text size="small" ellipsis>
+                {sourceLine(t)}
+              </Text>
+            </Fact>
+          </Cell>
+          {source?.format ? (
+            <Cell span={6}>
+              <Fact label="Format">{source.format.toUpperCase()}</Fact>
+            </Cell>
+          ) : null}
+          {source?.bytes ? (
+            <Cell span={6}>
+              <Fact label="Size">{bytes(source.bytes)}</Fact>
+            </Cell>
+          ) : null}
+          <Cell span={6}>
+            <Fact label="Length">{lengthOf(t)}</Fact>
+          </Cell>
+          <Cell span={6}>
+            <Fact label="Spoken language">{spoken || 'Detected'}</Fact>
+          </Cell>
+          {cms?.file ? (
+            <Cell span={12}>
+              <Fact label="Media Manager file">
+                <Text size="small" ellipsis>
+                  {cms.file.name}
+                </Text>
+              </Fact>
+            </Cell>
+          ) : null}
+        </Layout>
+        <Fact label="Tags">
+          <Tags t={t} onChange={load} resync={resync} />
+        </Fact>
+      </Stack>
+    </Section>
+  );
+
+  let main: React.ReactNode = null;
+  if (tab === 'transcript')
+    main = (
+      <Section
+        title={correcting ? 'Correct the transcript' : 'Transcript'}
+        suffix={
+          recorded ? (
+            <Box gap="SP2" verticalAlign="middle">
+              {!correcting && (
+                <Box width="200px">
+                  <Dropdown size="small" options={translatable} selectedId={lang} onSelect={(o) => setLang(String(o.id))} popoverProps={{ appendTo: 'window' }} />
+                </Box>
+              )}
+              {!running && !archived && (
+                <Button priority={correcting ? 'primary' : 'secondary'} onClick={() => (setCorrecting(!correcting), setLang(''))}>
+                  {correcting ? 'Done correcting' : 'Correct the transcript'}
                 </Button>
               )}
-              <Button priority="secondary" onClick={() => act('archive')} disabled={Boolean(busy) || Boolean(live)}>
-                Archive
-              </Button>
-            </>
-          )}
-        </Box>
-      </Box>
+            </Box>
+          ) : undefined
+        }
+      >
+        {recorded ? (
+          <Stack gap="SP3">
+            {lang && !correcting && <Muted>Reading it in another language is billed to your VocalStack workspace the first time.</Muted>}
+            {correcting ? (
+              <Corrections transcriptionId={t.id} playable={playable} video={video} resync={resync} />
+            ) : (
+              <TranscriptView key={`${t.id}:${t.job?.state}:${t.state}`} transcriptionId={t.id} lang={lang || undefined} playable={playable} video={video} resync={resync} />
+            )}
+          </Stack>
+        ) : (
+          nothing
+        )}
+      </Section>
+    );
+  else if (tab === 'summary') main = recorded ? <Summary id={t.id} resync={resync} /> : <Section title={tabTitle}>{nothing}</Section>;
+  else if (tab === 'voices')
+    main =
+      recorded && !running ? (
+        <Voices id={t.id} />
+      ) : (
+        <Section title={tabTitle}>
+          <Muted>Spoken translations can be rendered once the transcription has finished.</Muted>
+        </Section>
+      );
+  else if (tab === 'share') main = <ShareLinks parent="transcriptions" id={t.id} />;
+  else if (tab === 'widget') main = <Widget t={t} cms={cms} onSync={sync} onUnpublish={unpublish} copyToCms={copyToCms} busy={Boolean(busy)} />;
+  else if (tab === 'export') main = recorded ? <Export t={t} running={running} /> : <Section title={tabTitle}>{nothing}</Section>;
+  else if (tab === 'settings') main = <TxSettings t={t} onSaved={setT} />;
 
+  return (
+    <Screen
+      title={<Title value={titleOf(t)} onSave={rename} />}
+      subtitle={subtitle}
+      crumbs={crumbs}
+      back="/transcriptions"
+      actions={actions}
+      tabs={<Tabs items={tabs} activeId={tab} onClick={(i) => setTab(String(i.id))} size="small" showDivider={false} />}
+    >
       <ErrorBox error={notice} onClose={() => setNotice('')} />
-      <Tags t={t} onChange={load} resync={resync} />
-
       {failed && (
         <Note appearance="danger" title={t.job?.errorCode === 'stopped' ? 'Stopped' : 'The transcription failed'}>
           <Stack gap="SP2">
@@ -316,46 +429,20 @@ export default function Detail({ id, status }: { id: string; status: Status }) {
         </Note>
       )}
       {chip?.pct !== undefined && (
-        <Box direction="vertical" gap="SP1" maxWidth="420px">
-          <Text size="small">{chip.label}</Text>
-          <LinearProgressBar value={chip.pct} />
-        </Box>
+        <Card>
+          <Card.Content>
+            <Box direction="vertical" gap="SP2">
+              <Text size="small">{chip.label}</Text>
+              <LinearProgressBar value={chip.pct} />
+            </Box>
+          </Card.Content>
+        </Card>
       )}
       {live && <LiveControls id={t.id} state={t.state} onChange={load} />}
-
-      <Card>
-        <Tabs items={tabs} activeId={tab} onClick={(i) => setTab(String(i.id))} />
-        <Card.Divider />
-        <Card.Content>
-          {tab === 'transcript' &&
-            (recorded ? (
-              <Stack gap="SP3">
-                <Box gap="SP3" verticalAlign="middle">
-                  {!correcting && (
-                    <Box width="240px">
-                      <Dropdown options={translatable} selectedId={lang} onSelect={(o) => setLang(String(o.id))} />
-                    </Box>
-                  )}
-                  {!running && !archived && (
-                    <Button priority={correcting ? 'primary' : 'secondary'} onClick={() => (setCorrecting(!correcting), setLang(''))}>
-                      {correcting ? 'Done correcting' : 'Correct the transcript'}
-                    </Button>
-                  )}
-                </Box>
-                {lang && !correcting && <Muted>Reading it in another language is billed to your VocalStack workspace the first time.</Muted>}
-                {correcting ? <Corrections transcriptionId={t.id} playable={playable} video={video} resync={resync} /> : <TranscriptView key={`${t.id}:${t.job?.state}:${t.state}`} transcriptionId={t.id} lang={lang || undefined} playable={playable} video={video} resync={resync} />}
-              </Stack>
-            ) : (
-              nothing
-            ))}
-          {tab === 'summary' && (recorded ? <Summary id={t.id} resync={resync} /> : nothing)}
-          {tab === 'voices' && (recorded && !running ? <Voices id={t.id} /> : <Muted>Spoken translations can be rendered once the transcription has finished.</Muted>)}
-          {tab === 'share' && <ShareLinks parent="transcriptions" id={t.id} />}
-          {tab === 'widget' && <Widget t={t} cms={cms} onSync={sync} onUnpublish={unpublish} copyToCms={copyToCms} busy={Boolean(busy)} />}
-          {tab === 'export' && (recorded ? <Export t={t} running={running} /> : nothing)}
-          {tab === 'settings' && <TxSettings t={t} onSaved={setT} />}
-        </Card.Content>
-      </Card>
-    </Stack>
+      <Layout>
+        <Cell span={8}>{main}</Cell>
+        <Cell span={4}>{facts}</Cell>
+      </Layout>
+    </Screen>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Button, Dropdown, FormField, InputArea, Text, TextButton } from '@wix/design-system';
+import { Box, Button, Card, Dropdown, FormField, InputArea, Text, TextButton } from '@wix/design-system';
 import { errorMessage, languageOptions, seg, toast, useLanguages, vs } from '../../lib/client';
 import { clock, when } from '../../lib/format';
 import { ErrorBox, Muted, Spinner, Stack } from '../../ui';
@@ -53,7 +53,7 @@ export default function Corrections({ transcriptionId, playable, video, resync }
         await vs(`${base}/corrections`, { method: 'POST', body: { lines: changed.map(([seq, to]) => ({ seq: Number(seq), to: to.trim() })) }, resync: sync });
         setDrafts({});
       },
-      changed.length === 1 ? 'Correction saved.' : 'Corrections saved.',
+      changed.length === 1 ? 'Correction saved.' : 'Corrections saved.'
     );
 
   const reread = (seq: number) => run(`reread:${seq}`, () => vs(`${base}/retranscribe`, { method: 'POST', body: { seqs: [seq], lang }, resync: sync }), 'The line was heard again.');
@@ -69,10 +69,10 @@ export default function Corrections({ transcriptionId, playable, video, resync }
   const standing = history.filter((c) => !c.revertedAt && c.kind !== 'speaker');
 
   return (
-    <Stack gap="SP3">
+    <Stack gap="SP4">
       <Muted>Retype a line and save. Spoken translations only say what was said: a line rewritten with words the audio does not have is shown and exported as corrected, but spoken as heard.</Muted>
       <Box gap="SP3" verticalAlign="bottom">
-        <Box width="320px">
+        <Box width="50%">
           <FormField label="Heard in the wrong language? Hear a line again in">
             <Dropdown options={[{ id: '', value: 'Choose a language' }, ...languageOptions(languages, { auto: false })]} selectedId={lang} onSelect={(o) => setLang(String(o.id))} />
           </FormField>
@@ -116,6 +116,7 @@ export default function Corrections({ transcriptionId, playable, video, resync }
           );
         })}
       </Box>
+      <Card.Divider />
       <Text weight="bold">Corrections made</Text>
       {standing.length === 0 ? (
         <Muted>None yet.</Muted>

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge, Box, Button, Card, Checkbox, Dropdown, FormField, Heading, Input, Text, TextButton } from '@wix/design-system';
+import { Badge, Box, Button, Card, Cell, Checkbox, Dropdown, FormField, Heading, Input, Layout, Text, TextButton } from '@wix/design-system';
 import { DismissSmall } from '@wix/wix-ui-icons-common/lazy';
 import { download, errorMessage, languageName, languageOptions, loadTags, seg, SPEAKER_OPTIONS, toast, useLanguages, useTags, vs } from '../../lib/client';
 import { clock, when, type Tx } from '../../lib/format';
-import { CopyField, ErrorBox, Muted, Spinner, Stack } from '../../ui';
+import { Actions, CopyField, ErrorBox, Muted, Section, Spinner, Stack } from '../../ui';
 import { useMedia } from './Transcript';
 
 const NEW = '__new__';
@@ -49,24 +49,17 @@ export function Tags({ t, onChange, resync }: { t: Tx; onChange: () => Promise<v
 
   return (
     <Stack gap="SP2">
-      <Box gap="SP2" verticalAlign="middle" style={{ flexWrap: 'wrap' }}>
-        <Text size="small" weight="bold">
-          Tags
-        </Text>
-        {mine.map((tag) => (
-          <Badge
-            key={tag.id}
-            size="small"
-            skin="neutral"
-            uppercase={false}
-            suffixIcon={<DismissSmall />}
-            onClick={() => !busy && void run(() => put(tag.id, false))}
-            ariaLabel={`Remove the tag ${tag.name}`}
-          >
-            {tag.name}
-          </Badge>
-        ))}
-        <Box width="180px">
+      {mine.length > 0 && (
+        <Box gap="SP1" verticalAlign="middle" style={{ flexWrap: 'wrap' }}>
+          {mine.map((tag) => (
+            <Badge key={tag.id} size="small" skin="neutral" uppercase={false} suffixIcon={<DismissSmall />} onClick={() => !busy && void run(() => put(tag.id, false))} ariaLabel={`Remove the tag ${tag.name}`}>
+              {tag.name}
+            </Badge>
+          ))}
+        </Box>
+      )}
+      <Box gap="SP2" verticalAlign="middle">
+        <Box flexGrow={1} minWidth={0}>
           <Dropdown
             size="small"
             placeholder="Add a tag"
@@ -74,19 +67,25 @@ export function Tags({ t, onChange, resync }: { t: Tx; onChange: () => Promise<v
             selectedId={pick}
             onSelect={(o) => setPick(String(o.id))}
             disabled={busy}
+            popoverProps={{ appendTo: 'window' }}
           />
         </Box>
-        {pick === NEW && (
-          <Box width="180px">
-            <Input size="small" placeholder="Tag name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onEnterPressed={() => name.trim() && !busy && void add()} />
-          </Box>
-        )}
-        {pick && (
-          <Button size="small" priority="secondary" onClick={() => void add()} disabled={busy || (pick === NEW && !name.trim())}>
+        {pick && pick !== NEW && (
+          <Button size="small" priority="secondary" onClick={() => void add()} disabled={busy}>
             Add
           </Button>
         )}
       </Box>
+      {pick === NEW && (
+        <Box gap="SP2" verticalAlign="middle">
+          <Box flexGrow={1} minWidth={0}>
+            <Input size="small" autoFocus placeholder="Tag name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onEnterPressed={() => name.trim() && !busy && void add()} />
+          </Box>
+          <Button size="small" priority="secondary" onClick={() => void add()} disabled={busy || !name.trim()}>
+            Add
+          </Button>
+        </Box>
+      )}
       <ErrorBox error={error} onClose={() => setError('')} />
     </Stack>
   );
@@ -119,11 +118,16 @@ export function Summary({ id, resync }: { id: string; resync: boolean }) {
       setBusy(false);
     }
   };
-  if (error) return <ErrorBox error={error} />;
-  if (!s) return <Spinner />;
+  const wrap = (body: React.ReactNode, suffix?: React.ReactNode) => (
+    <Section title="Summary" suffix={suffix}>
+      {body}
+    </Section>
+  );
+  if (error) return wrap(<ErrorBox error={error} />);
+  if (!s) return wrap(<Spinner />);
   if (s.state === 'ready')
-    return (
-      <Stack gap="SP2">
+    return wrap(
+      <Stack gap="SP3">
         {s.title && <Heading size="small">{s.title}</Heading>}
         {String(s.summary ?? '')
           .split(/\n{2,}/)
@@ -132,17 +136,13 @@ export function Summary({ id, resync }: { id: string; resync: boolean }) {
           ))}
       </Stack>
     );
-  if (s.state === 'pending') return <Muted>Writing the summary…</Muted>;
-  if (s.state === 'unavailable') return <Muted>Summaries are not available right now.</Muted>;
-  return (
-    <Stack gap="SP2">
-      <Muted>No summary yet. Recordings shorter than a minute don’t get one.</Muted>
-      <Box>
-        <Button priority="secondary" onClick={request} disabled={busy}>
-          {busy ? 'Asking…' : 'Write a summary'}
-        </Button>
-      </Box>
-    </Stack>
+  if (s.state === 'pending') return wrap(<Muted>Writing the summary…</Muted>);
+  if (s.state === 'unavailable') return wrap(<Muted>Summaries are not available right now.</Muted>);
+  return wrap(
+    <Muted>No summary yet. Recordings shorter than a minute don’t get one.</Muted>,
+    <Button priority="secondary" onClick={request} disabled={busy}>
+      {busy ? 'Asking…' : 'Write a summary'}
+    </Button>
   );
 }
 
@@ -158,7 +158,14 @@ export function Voices({ id }: { id: string }) {
   const [error, setError] = useState('');
   const { links } = useMedia(id, true);
   const path = `transcriptions/${seg(id)}/voice`;
-  const load = useCallback(() => vs<Track[]>(path).then((r) => setTracks(Array.isArray(r) ? r : []), (e) => setError(errorMessage(e))), [path]);
+  const load = useCallback(
+    () =>
+      vs<Track[]>(path).then(
+        (r) => setTracks(Array.isArray(r) ? r : []),
+        (e) => setError(errorMessage(e))
+      ),
+    [path]
+  );
   useEffect(() => {
     void load();
   }, [load]);
@@ -184,45 +191,52 @@ export function Voices({ id }: { id: string }) {
   const have = new Set((tracks ?? []).map((t) => t.lang));
   const voiced = languages.filter((l) => l.voice && !have.has(l.code));
   return (
-    <Stack gap="SP3">
-      <Muted>VocalStack can read this transcription aloud in another language: each speaker’s own words, translated, in a voice of its own. Rendering a language is billed to your VocalStack workspace; a transcription holds up to 10 languages.</Muted>
-      <ErrorBox error={error} onClose={() => setError('')} />
-      {tracks === null && !error && <Spinner />}
-      {tracks?.length === 0 && <Muted>No spoken translations yet.</Muted>}
-      {(tracks ?? []).map((t) => {
-        const ready = t.state === 'sealed' || t.state === 'ready' || t.state === 'done';
-        return (
-          <Stack key={`${t.lang}:${t.voiceKey}`} gap="SP1">
-            <Box gap="SP2" verticalAlign="middle">
-              <Text>{languageName(languages, t.lang)}</Text>
-              {t.durationS ? <Muted>{clock(t.durationS)}</Muted> : null}
-              <Badge size="small" uppercase={false} skin={t.error ? 'danger' : ready ? 'success' : 'standard'}>
-                {t.error ? 'Failed' : ready ? 'Ready' : 'Rendering'}
-              </Badge>
-              {ready && links && (
-                <TextButton size="small" onClick={() => setPlay(play === t.lang ? '' : t.lang)}>
-                  {play === t.lang ? 'Hide player' : 'Listen'}
-                </TextButton>
-              )}
+    <Section
+      title="Spoken translations"
+      subtitle="VocalStack can read this transcription aloud in another language: each speaker’s own words, translated, in a voice of its own. Rendering a language is billed to your VocalStack workspace; a transcription holds up to 10 languages."
+    >
+      <Stack gap="SP4">
+        <ErrorBox error={error} onClose={() => setError('')} />
+        {tracks === null && !error && <Spinner />}
+        {tracks?.length === 0 && <Muted>No spoken translations yet.</Muted>}
+        {(tracks ?? []).map((t) => {
+          const ready = t.state === 'sealed' || t.state === 'ready' || t.state === 'done';
+          return (
+            <Stack key={`${t.lang}:${t.voiceKey}`} gap="SP2">
+              <Box gap="SP2" verticalAlign="middle">
+                <Text weight="normal">{languageName(languages, t.lang)}</Text>
+                {t.durationS ? <Muted>{clock(t.durationS)}</Muted> : null}
+                <Badge size="small" uppercase={false} skin={t.error ? 'danger' : ready ? 'success' : 'standard'}>
+                  {t.error ? 'Failed' : ready ? 'Ready' : 'Rendering'}
+                </Badge>
+                {ready && links && (
+                  <TextButton size="small" onClick={() => setPlay(play === t.lang ? '' : t.lang)}>
+                    {play === t.lang ? 'Hide player' : 'Listen'}
+                  </TextButton>
+                )}
+              </Box>
+              {t.error && <Muted>{t.error}</Muted>}
+              {play === t.lang && links && <audio controls autoPlay src={`${links.voice}${encodeURIComponent(t.lang)}`} style={{ width: '100%' }} />}
+            </Stack>
+          );
+        })}
+        {languages.length > 0 && (
+          <>
+            <Card.Divider />
+            <Box gap="SP2" verticalAlign="bottom">
+              <Box width="50%">
+                <FormField label="Render a spoken translation in">
+                  <Dropdown placeholder="Choose a language" options={languageOptions(voiced, { auto: false, filter: (l) => l.voice })} selectedId={lang} onSelect={(o) => setLang(String(o.id))} />
+                </FormField>
+              </Box>
+              <Button priority="secondary" onClick={render} disabled={busy || !lang}>
+                {busy ? 'Starting…' : 'Render'}
+              </Button>
             </Box>
-            {t.error && <Muted>{t.error}</Muted>}
-            {play === t.lang && links && <audio controls autoPlay src={`${links.voice}${encodeURIComponent(t.lang)}`} style={{ width: '100%' }} />}
-          </Stack>
-        );
-      })}
-      {languages.length > 0 && (
-        <Box gap="SP2" verticalAlign="bottom">
-          <Box width="280px">
-            <FormField label="Render a spoken translation in">
-              <Dropdown placeholder="Choose a language" options={languageOptions(voiced, { auto: false, filter: (l) => l.voice })} selectedId={lang} onSelect={(o) => setLang(String(o.id))} />
-            </FormField>
-          </Box>
-          <Button priority="secondary" onClick={render} disabled={busy || !lang}>
-            {busy ? 'Starting…' : 'Render'}
-          </Button>
-        </Box>
-      )}
-    </Stack>
+          </>
+        )}
+      </Stack>
+    </Section>
   );
 }
 
@@ -262,60 +276,55 @@ export function ShareLinks({ parent, id }: { parent: 'transcriptions' | 'broadca
       setBusy('');
     }
   };
+  const create = () =>
+    void run('create', async () => {
+      await vs(`${parent}/${seg(id)}/share-links`, { method: 'POST', body: { label: label.trim() || 'Shared link' } });
+      setLabel('');
+    });
   return (
-    <Stack gap="SP3">
-      <Muted>Anyone with a share link can read the transcript and listen, without a VocalStack account. Revoke a link to stop it working.</Muted>
-      <ErrorBox error={error} onClose={() => setError('')} />
-      {links === null && <Spinner />}
-      {links?.length === 0 && <Muted>No share links yet.</Muted>}
-      {(links ?? []).map((l) => (
-        <Card key={l.id}>
-          <Card.Content>
-            <Stack gap="SP2">
-              <Box gap="SP2" verticalAlign="middle">
-                <Text weight="bold">{l.label}</Text>
-                <Muted>
-                  {l.views} view{l.views === 1 ? '' : 's'}
-                  {l.lastViewedAt ? ` · last ${when(l.lastViewedAt)}` : ''}
-                </Muted>
+    <Section title="Share links" subtitle="Anyone with a share link can read the transcript and listen, without a VocalStack account. Revoke a link to stop it working.">
+      <Stack gap="SP4">
+        <ErrorBox error={error} onClose={() => setError('')} />
+        {links === null && <Spinner />}
+        {links?.length === 0 && <Muted>No share links yet.</Muted>}
+        {(links ?? []).map((l, i) => (
+          <Stack key={l.id} gap="SP3">
+            {i > 0 && <Card.Divider />}
+            <Box gap="SP2" verticalAlign="middle">
+              <Text weight="normal">{l.label}</Text>
+              <Muted>
+                {l.views} view{l.views === 1 ? '' : 's'}
+                {l.lastViewedAt ? ` · last ${when(l.lastViewedAt)}` : ''}
+              </Muted>
+              <Box marginLeft="auto">
+                <TextButton size="small" skin="destructive" disabled={Boolean(busy)} onClick={() => void run(`${l.id}:revoke`, () => vs(`share-links/${seg(l.id)}`, { method: 'DELETE' }))}>
+                  Revoke
+                </TextButton>
               </Box>
-              <CopyField label="Link" value={l.url} />
-              <Box gap="SP4" verticalAlign="middle" style={{ flexWrap: 'wrap' }}>
-                {FLAGS.map(([flag, text]) => (
-                  <Checkbox key={flag} checked={l[flag] !== false} disabled={Boolean(busy)} onChange={(e) => void run(`${l.id}:${flag}`, () => vs(`share-links/${seg(l.id)}`, { method: 'PATCH', body: { [flag]: e.target.checked } }))}>
-                    {text}
-                  </Checkbox>
-                ))}
-                <Box marginLeft="auto">
-                  <TextButton size="small" skin="destructive" disabled={Boolean(busy)} onClick={() => void run(`${l.id}:revoke`, () => vs(`share-links/${seg(l.id)}`, { method: 'DELETE' }))}>
-                    Revoke
-                  </TextButton>
-                </Box>
-              </Box>
-            </Stack>
-          </Card.Content>
-        </Card>
-      ))}
-      <Box gap="SP2" verticalAlign="bottom">
-        <Box width="280px">
-          <FormField label="New link, for">
-            <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Newsletter" />
-          </FormField>
+            </Box>
+            <CopyField label="Link" value={l.url} />
+            <Box gap="SP5" verticalAlign="middle" style={{ flexWrap: 'wrap' }}>
+              {FLAGS.map(([flag, text]) => (
+                <Checkbox key={flag} checked={l[flag] !== false} disabled={Boolean(busy)} onChange={(e) => void run(`${l.id}:${flag}`, () => vs(`share-links/${seg(l.id)}`, { method: 'PATCH', body: { [flag]: e.target.checked } }))}>
+                  {text}
+                </Checkbox>
+              ))}
+            </Box>
+          </Stack>
+        ))}
+        <Card.Divider />
+        <Box gap="SP2" verticalAlign="bottom">
+          <Box width="50%">
+            <FormField label="New link, for">
+              <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Newsletter" onEnterPressed={() => !busy && create()} />
+            </FormField>
+          </Box>
+          <Button priority="secondary" disabled={Boolean(busy)} onClick={create}>
+            {busy === 'create' ? 'Creating…' : 'Create link'}
+          </Button>
         </Box>
-        <Button
-          priority="secondary"
-          disabled={Boolean(busy)}
-          onClick={() =>
-            void run('create', async () => {
-              await vs(`${parent}/${seg(id)}/share-links`, { method: 'POST', body: { label: label.trim() || 'Shared link' } });
-              setLabel('');
-            })
-          }
-        >
-          {busy === 'create' ? 'Creating…' : 'Create link'}
-        </Button>
-      </Box>
-    </Stack>
+      </Stack>
+    </Section>
   );
 }
 
@@ -345,7 +354,7 @@ export function Export({ t, running }: { t: Tx; running: boolean }) {
       await download(
         `transcriptions/${seg(t.id)}/export`,
         { format, lang: lang || undefined, timestamps: timestamps ? undefined : 'off', speakerLabels: speakers ? undefined : 'off', summary: summary ? true : undefined },
-        `${(t.name || 'transcript').replace(/[^\w .-]+/g, '').slice(0, 80) || 'transcript'}.${ext}`,
+        `${(t.name || 'transcript').replace(/[^\w .-]+/g, '').slice(0, 80) || 'transcript'}.${ext}`
       );
     } catch (e) {
       setError(errorMessage(e));
@@ -354,33 +363,43 @@ export function Export({ t, running }: { t: Tx; running: boolean }) {
     }
   };
   return (
-    <Stack gap="SP3">
-      <Muted>{running ? 'The transcription is still running: an export now holds what is done so far.' : 'Download the transcript.'}</Muted>
-      <Box gap="SP4" verticalAlign="bottom" style={{ flexWrap: 'wrap' }}>
-        <Box width="260px">
-          <FormField label="Language" statusMessage={lang ? 'A translation is billed to your VocalStack workspace.' : undefined}>
-            <Dropdown options={options} selectedId={lang} onSelect={(o) => setLang(String(o.id))} />
-          </FormField>
-        </Box>
-        <Checkbox checked={timestamps} onChange={(e) => setTimestamps(e.target.checked)}>
-          Timestamps
-        </Checkbox>
-        <Checkbox checked={speakers} onChange={(e) => setSpeakers(e.target.checked)}>
-          Speaker names
-        </Checkbox>
-        <Checkbox checked={summary} onChange={(e) => setSummary(e.target.checked)}>
-          Include the summary
-        </Checkbox>
-      </Box>
-      <ErrorBox error={error} onClose={() => setError('')} />
-      <Box gap="SP2" style={{ flexWrap: 'wrap' }}>
-        {FORMATS.map(([format, label, ext]) => (
-          <Button key={format} priority="secondary" disabled={Boolean(busy)} onClick={() => void get(format, ext)}>
-            {busy === format ? 'Preparing…' : label}
-          </Button>
-        ))}
-      </Box>
-    </Stack>
+    <Section title="Export" subtitle={running ? 'The transcription is still running: an export now holds what is done so far.' : 'Download the transcript.'}>
+      <Stack gap="SP4">
+        <Layout gap="16px">
+          <Cell span={6}>
+            <FormField label="Language" statusMessage={lang ? 'A translation is billed to your VocalStack workspace.' : undefined}>
+              <Dropdown options={options} selectedId={lang} onSelect={(o) => setLang(String(o.id))} />
+            </FormField>
+          </Cell>
+          <Cell span={6}>
+            <FormField label="Include">
+              <Box direction="vertical" gap="SP2">
+                <Checkbox checked={timestamps} onChange={(e) => setTimestamps(e.target.checked)}>
+                  Timestamps
+                </Checkbox>
+                <Checkbox checked={speakers} onChange={(e) => setSpeakers(e.target.checked)}>
+                  Speaker names
+                </Checkbox>
+                <Checkbox checked={summary} onChange={(e) => setSummary(e.target.checked)}>
+                  Include the summary
+                </Checkbox>
+              </Box>
+            </FormField>
+          </Cell>
+        </Layout>
+        <ErrorBox error={error} onClose={() => setError('')} />
+        <Card.Divider />
+        <FormField label="Download as">
+          <Box gap="SP2" style={{ flexWrap: 'wrap' }}>
+            {FORMATS.map(([format, label, ext]) => (
+              <Button key={format} priority="secondary" disabled={Boolean(busy)} onClick={() => void get(format, ext)}>
+                {busy === format ? 'Preparing…' : label}
+              </Button>
+            ))}
+          </Box>
+        </FormField>
+      </Stack>
+    </Section>
   );
 }
 
@@ -403,61 +422,67 @@ export function TxSettings({ t, onSaved }: { t: Tx; onSaved: (t: Tx) => void }) 
     }
   };
   return (
-    <Stack gap="SP3">
-      <Muted>{t.live ? 'These apply to this live transcription from now on.' : 'These apply if the file is transcribed again, and speaker labels to how the transcript is shown and exported.'}</Muted>
-      <Box gap="SP4">
-        <Box width="280px">
-          <FormField label="Spoken language">
-            <Dropdown options={languageOptions(languages)} selectedId={language} onSelect={(o) => setLanguage(String(o.id))} />
-          </FormField>
-        </Box>
-        <Box width="200px">
-          <FormField label="Speaker labels">
-            <Dropdown options={SPEAKER_OPTIONS} selectedId={speakers} onSelect={(o) => setSpeakers(String(o.id))} />
-          </FormField>
-        </Box>
-      </Box>
-      <ErrorBox error={error} />
-      <Box>
-        <Button onClick={save} disabled={busy}>
-          {busy ? 'Saving…' : 'Save settings'}
-        </Button>
-      </Box>
-    </Stack>
+    <Section title="Settings" subtitle={t.live ? 'These apply to this live transcription from now on.' : 'These apply if the file is transcribed again, and speaker labels to how the transcript is shown and exported.'}>
+      <Stack gap="SP4">
+        <Layout gap="16px">
+          <Cell span={6}>
+            <FormField label="Spoken language">
+              <Dropdown options={languageOptions(languages)} selectedId={language} onSelect={(o) => setLanguage(String(o.id))} />
+            </FormField>
+          </Cell>
+          <Cell span={6}>
+            <FormField label="Speaker labels">
+              <Dropdown options={SPEAKER_OPTIONS} selectedId={speakers} onSelect={(o) => setSpeakers(String(o.id))} />
+            </FormField>
+          </Cell>
+        </Layout>
+        <ErrorBox error={error} />
+        <Actions>
+          <Button onClick={save} disabled={busy}>
+            {busy ? 'Saving…' : 'Save settings'}
+          </Button>
+        </Actions>
+      </Stack>
+    </Section>
   );
 }
 
 export function Widget({ t, cms, onSync, onUnpublish, copyToCms, busy }: { t: Tx; cms: { published: boolean; syncedAt?: string | null } | null; onSync: () => void; onUnpublish: () => void; copyToCms: boolean; busy: boolean }) {
   return (
-    <Stack gap="SP4">
-      <Stack gap="SP2">
-        <Text weight="bold">Show it on your site</Text>
-        <Muted>In the Editor, add a VocalStack widget (Player, Transcript, Summary, Download or Clip) and pick this transcript from its list, which shows the transcripts copied to the CMS. Or paste this transcription ID: a pasted ID works when the transcription has one of the tags the site publishes (Settings).</Muted>
-        <CopyField label="Transcription ID" value={t.id} />
-        {t.shareUrl && <CopyField label="Public page" value={t.shareUrl} hint="Only people with a share link can open it, unless the transcription is on a public broadcast." />}
-      </Stack>
-      <Stack gap="SP2">
-        <Text weight="bold">CMS</Text>
-        {!copyToCms ? (
-          <Muted>Copying transcripts to the CMS is off in Settings.</Muted>
-        ) : cms?.published ? (
-          <Muted>This transcript is in the Transcripts collection{cms.syncedAt ? `, copied ${when(String(cms.syncedAt))}` : ''}. Copy it again after you change it.</Muted>
-        ) : (
-          <Muted>This transcript is not in the Transcripts collection yet.</Muted>
-        )}
-        {copyToCms && (
-          <Box gap="SP2">
-            <Button priority="secondary" onClick={onSync} disabled={busy}>
-              {cms?.published ? 'Copy to CMS again' : 'Copy to CMS'}
-            </Button>
-            {cms?.published && (
-              <TextButton size="small" skin="destructive" onClick={onUnpublish} disabled={busy}>
-                Remove from CMS
-              </TextButton>
-            )}
-          </Box>
-        )}
-      </Stack>
+    <Stack gap="SP6">
+      <Section
+        title="Show it on your site"
+        subtitle="In the Editor, add a VocalStack widget (Player, Transcript, Summary, Download or Clip) and pick this transcript from its list, which shows the transcripts copied to the CMS. Or paste this transcription ID: a pasted ID works when the transcription has one of the tags the site publishes (Settings)."
+      >
+        <Stack gap="SP4">
+          <CopyField label="Transcription ID" value={t.id} />
+          {t.shareUrl && <CopyField label="Public page" value={t.shareUrl} hint="Only people with a share link can open it, unless the transcription is on a public broadcast." />}
+        </Stack>
+      </Section>
+      <Section
+        title="CMS"
+        subtitle={
+          !copyToCms
+            ? 'Copying transcripts to the CMS is off in Settings.'
+            : cms?.published
+            ? `This transcript is in the Transcripts collection${cms.syncedAt ? `, copied ${when(String(cms.syncedAt))}` : ''}. Copy it again after you change it.`
+            : 'This transcript is not in the Transcripts collection yet.'
+        }
+        suffix={
+          copyToCms ? (
+            <Box gap="SP3" verticalAlign="middle">
+              {cms?.published && (
+                <TextButton size="small" skin="destructive" onClick={onUnpublish} disabled={busy}>
+                  Remove from CMS
+                </TextButton>
+              )}
+              <Button priority="secondary" onClick={onSync} disabled={busy}>
+                {cms?.published ? 'Copy to CMS again' : 'Copy to CMS'}
+              </Button>
+            </Box>
+          ) : undefined
+        }
+      />
     </Stack>
   );
 }
