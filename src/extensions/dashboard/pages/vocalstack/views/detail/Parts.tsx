@@ -188,7 +188,16 @@ export function Voices({ id }: { id: string }) {
       setBusy(false);
     }
   };
-  const have = new Set((tracks ?? []).map((t) => t.lang));
+  const shown = useMemo(() => {
+    const rank = (t: Track) => (t.state === 'sealed' || t.state === 'ready' || t.state === 'done' ? 3 : t.error ? 0 : DONE.includes(t.state) ? 1 : 2);
+    const best = new Map<string, Track>();
+    for (const t of tracks ?? []) {
+      const b = best.get(t.lang);
+      if (!b || rank(t) > rank(b)) best.set(t.lang, t);
+    }
+    return [...best.values()];
+  }, [tracks]);
+  const have = new Set(shown.map((t) => t.lang));
   const voiced = languages.filter((l) => l.voice && !have.has(l.code));
   return (
     <Section
@@ -199,10 +208,10 @@ export function Voices({ id }: { id: string }) {
         <ErrorBox error={error} onClose={() => setError('')} />
         {tracks === null && !error && <Spinner />}
         {tracks?.length === 0 && <Muted>No spoken translations yet.</Muted>}
-        {(tracks ?? []).map((t) => {
+        {shown.map((t) => {
           const ready = t.state === 'sealed' || t.state === 'ready' || t.state === 'done';
           return (
-            <Stack key={`${t.lang}:${t.voiceKey}`} gap="SP2">
+            <Stack key={t.lang} gap="SP2">
               <Box gap="SP2" verticalAlign="middle">
                 <Text weight="normal">{languageName(languages, t.lang)}</Text>
                 {t.durationS ? <Muted>{clock(t.durationS)}</Muted> : null}
