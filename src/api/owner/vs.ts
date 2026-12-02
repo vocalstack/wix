@@ -12,6 +12,8 @@ const ALLOW: Record<string, string[]> = {
     'languages',
     'tags',
     'metadata-fields',
+    'support/tickets',
+    'support/tickets/{id}',
     'rtmp',
     'transcriptions',
     'transcriptions/probe',
@@ -34,6 +36,9 @@ const ALLOW: Record<string, string[]> = {
   POST: [
     'tags',
     'metadata-fields',
+    'support/tickets',
+    'support/tickets/{id}/messages',
+    'support/tickets/{id}/close',
     'tags/{id}/transcriptions',
     'corrections/{id}/revert',
     'transcriptions',

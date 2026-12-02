@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { dashboard } from '@wix/dashboard';
-import { Tabs } from '@wix/design-system';
+import { Box, CounterBadge, Tabs } from '@wix/design-system';
 import { BusinessManagerTheme } from '../../BusinessManagerTheme';
 import { api, ApiError } from '../../../../shared/api';
 import { errorMessage, toast, type Status } from './lib/client';
@@ -14,18 +14,21 @@ import Live from './views/Live';
 import Media from './views/Media';
 import NewTranscription from './views/NewTranscription';
 import Settings from './views/Settings';
+import Support, { SupportTicket } from './views/Support';
+import { listTickets } from './lib/support';
 import Transcriptions from './views/Transcriptions';
 import WidgetEditor from './views/WidgetEditor';
 import Widgets from './views/Widgets';
 import { widgetSpec } from '../../../../shared/widgets';
 
-const ROOTS = ['media', 'transcriptions', 'broadcasts', 'live', 'widgets', 'settings', 'connected'];
+const ROOTS = ['media', 'transcriptions', 'broadcasts', 'live', 'widgets', 'settings', 'support', 'connected'];
 const TABS = [
   { id: 'media', title: 'Media' },
   { id: 'transcriptions', title: 'Transcriptions' },
   { id: 'broadcasts', title: 'Broadcasts' },
   { id: 'widgets', title: 'Widgets' },
   { id: 'settings', title: 'Settings' },
+  { id: 'support', title: 'Support' },
 ];
 
 function routeOf(pathname: string): string[] {
@@ -44,6 +47,10 @@ const VocalStackPage: FC = () => {
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState('');
   const finishing = useRef(false);
+  const [unread, setUnread] = useState(0);
+  const checkSupport = useCallback(() => {
+    listTickets().then((l) => setUnread(l.filter((t) => t.unread).length), () => setUnread(0));
+  }, []);
 
   useEffect(() => {
     const { disconnect } = dashboard.observeState<{ location?: { pageId?: string; pathname?: string; search?: string } }>((p) => {
@@ -117,8 +124,32 @@ const VocalStackPage: FC = () => {
   const nav: Nav = useMemo(() => ({ path: loc.path, search: loc.search, go, pageId: loc.pageId }), [loc, go]);
   const tab = route[0] === 'live' ? 'broadcasts' : TABS.some((t) => t.id === route[0]) ? route[0] : 'media';
 
-  const sections = status?.connected && route[0] !== 'connected' ? <Tabs items={TABS} activeId={tab} onClick={(t) => go(`/${t.id}`)} size="small" showDivider={false} /> : null;
-  const shell: Shell = useMemo(() => ({ sections, notice: status && error && route[0] !== 'connected' ? <ErrorBox error={error} onClose={() => setError('')} /> : null }), [status?.connected, route[0], tab, go, error, Boolean(status)]);
+  useEffect(() => {
+    if (status?.connected) checkSupport();
+  }, [status?.connected, checkSupport]);
+
+  const tabs = useMemo(
+    () =>
+      TABS.map((t) =>
+        t.id === 'support' && unread > 0
+          ? {
+              ...t,
+              title: (
+                <Box gap="SP1" verticalAlign="middle">
+                  <span>Support</span>
+                  <CounterBadge size="small" skin="danger">
+                    {unread}
+                  </CounterBadge>
+                </Box>
+              ),
+            }
+          : t
+      ),
+    [unread]
+  );
+
+  const sections = status?.connected && route[0] !== 'connected' ? <Tabs items={tabs} activeId={tab} onClick={(t) => go(`/${t.id}`)} size="small" showDivider={false} /> : null;
+  const shell: Shell = useMemo(() => ({ sections, notice: status && error && route[0] !== 'connected' ? <ErrorBox error={error} onClose={() => setError('')} /> : null }), [status?.connected, route[0], tab, go, error, Boolean(status), tabs]);
 
   let body: React.ReactNode;
   if (!status || route[0] === 'connected') body = <Screen>{error ? <ErrorBox error={error} /> : <Spinner />}</Screen>;
@@ -135,6 +166,8 @@ const VocalStackPage: FC = () => {
     else if (root === 'live' && a) body = <Live broadcastId={a} defaults={s} />;
     else if (root === 'widgets' && a && widgetSpec(a)) body = <WidgetEditor key={a} spec={widgetSpec(a)!} setupId={new URLSearchParams(loc.search).get('setup') ?? ''} status={status} onStatus={load} />;
     else if (root === 'widgets') body = <Widgets status={status} />;
+    else if (root === 'support' && a) body = <SupportTicket id={a} onSeen={checkSupport} />;
+    else if (root === 'support') body = <Support onSeen={checkSupport} />;
     else if (root === 'settings') body = <Settings status={status} onChange={load} />;
     else body = <Media />;
   }
