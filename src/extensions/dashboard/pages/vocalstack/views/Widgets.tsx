@@ -30,7 +30,7 @@ function Visual({ spec }: { spec: WidgetSpec }) {
   const [failed, setFailed] = useState(false);
   const src = thumbnail(spec.id);
   return (
-    <Box height="168px" overflow="hidden" align="center" verticalAlign="middle" backgroundColor="D80" style={{ position: 'relative' }}>
+    <Box height="208px" overflow="hidden" align="center" verticalAlign="middle" backgroundColor="D80" style={{ position: 'relative', boxSizing: 'border-box', padding: '24px 24px 16px' }}>
       {!failed && src ? (
         <img src={src} alt="" onError={() => setFailed(true)} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
       ) : (
