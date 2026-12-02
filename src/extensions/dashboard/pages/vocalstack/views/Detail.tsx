@@ -7,6 +7,7 @@ import { bytes, isRecording, lengthOf, RUNNING, sourceLine, statusOf, titleOf, t
 import { useNav } from '../nav';
 import { ErrorBox, Fact, host, Muted, Note, Screen, Section, Spinner, Stack, StatusBadge } from '../ui';
 import Corrections from './detail/Corrections';
+import { MetadataFact } from './detail/Metadata';
 import { Export, ShareLinks, Summary, Tags, TxSettings, Voices, Widget } from './detail/Parts';
 import { TranscriptView } from './detail/Transcript';
 
@@ -348,6 +349,9 @@ export default function Detail({ id, status }: { id: string; status: Status }) {
         </Layout>
         <Fact label="Tags">
           <Tags t={t} onChange={load} resync={resync} />
+        </Fact>
+        <Fact label="Details">
+          <MetadataFact t={t} onChange={load} resync={resync} />
         </Fact>
       </Stack>
     </Section>

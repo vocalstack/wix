@@ -3,6 +3,7 @@ import { items } from '@wix/data';
 import { CONNECTS, SITES, USAGE } from './config';
 import { open, seal } from './crypto';
 import { HttpError } from './http';
+import { cleanMapping, DEFAULT_MAPPING, type MetaMapping } from '../shared/metadata';
 
 export type Workspace = { id: string; name: string; personal: boolean; iconUrl: string | null };
 
@@ -22,6 +23,7 @@ export type Settings = {
   copyToCms: boolean;
   limits: WidgetLimits;
   listenLanguages?: string[];
+  metadata: MetaMapping;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: '',
   speakers: 'auto',
   copyToCms: true,
+  metadata: DEFAULT_MAPPING,
   limits: {
     record: { who: 'nobody', maxMinutesPerDay: 60, maxMinutesPerSession: 30 },
     upload: { who: 'nobody', maxMinutesPerDay: 60, maxFileMb: 200 },
@@ -136,6 +139,7 @@ export function cleanSettings(input: unknown, base: Settings = DEFAULT_SETTINGS)
     language,
     speakers,
     copyToCms: typeof s.copyToCms === 'boolean' ? s.copyToCms : base.copyToCms,
+    metadata: cleanMapping(s.metadata, base.metadata ?? DEFAULT_MAPPING),
     limits: {
       record: {
         who: who(r.who, b.record.who),

@@ -3,6 +3,7 @@ import { caller, handle } from '../../server/http';
 import { connected } from '../../server/sites';
 import { VocalStack } from '../../server/vocalstack';
 import { allow, cached, publicTag, previewing } from '../../server/widgets';
+import { parseFilter } from '../../shared/metadata';
 
 export const GET: APIRoute = handle(async ({ request }) => {
   const c = await caller();
@@ -11,9 +12,11 @@ export const GET: APIRoute = handle(async ({ request }) => {
   const limit = Math.min(50, Math.max(1, Number(p.get('limit')) || 20));
   const s = await connected(c.instanceId);
   const tag = await publicTag(s, String(p.get('tag') ?? ''), previewing(c, request));
-  return cached(`playlist|${s.instanceId}|${tag.id}|${limit}`, 5 * 60_000, async () => {
+  const filter = parseFilter(String(p.get('filter') ?? ''));
+  const where = filter ? { [`metadata[${filter.key}]`]: filter.value } : {};
+  return cached(`playlist|${s.instanceId}|${tag.id}|${limit}|${filter ? `${filter.key.toLowerCase()}=${filter.value.toLowerCase()}` : ''}`, 5 * 60_000, async () => {
     allow(c, 'playlist', 20);
-    const page = await new VocalStack(s.apiKey).get('/v1/transcriptions', { tag: tag.id, limit });
+    const page = await new VocalStack(s.apiKey).get('/v1/transcriptions', { tag: tag.id, limit, ...where });
     const items = [];
     for (const t of page?.transcriptions ?? []) {
       const live = Boolean(t?.live);

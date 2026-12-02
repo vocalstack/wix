@@ -25,6 +25,7 @@ const Panel: FC = () => {
       <ToggleProp name="transcript" label="Show the transcript" />
       <ToggleProp name="timestamps" label="Show times" />
       <ToggleProp name="speakers" label="Show speakers" />
+      <ToggleProp name="details" label="Show public details" />
       <TextProp name="languages" label="Languages offered" placeholder="All the site offers" info="Language codes separated by commas, such as es,fr. Leave empty to offer every language the site offers." />
       <ColorProp name="accent" label="Accent color" />
     </Shell>

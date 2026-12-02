@@ -21,6 +21,10 @@ export default {
     { key: 'checkedAt', displayName: 'Checked', type: 'NUMBER' },
     { key: 'visitor', displayName: 'Sent by a visitor', type: 'BOOLEAN' },
     { key: 'usageId', displayName: 'Spend entry', type: 'TEXT' },
+    { key: 'sentMeta', displayName: 'Metadata sent', type: 'TEXT' },
+    { key: 'sentTags', displayName: 'Tags sent', type: 'ARRAY_STRING' },
+    { key: 'metaStamp', displayName: 'Metadata stamp', type: 'TEXT' },
+    { key: 'metaError', displayName: 'Metadata error', type: 'TEXT' },
   ],
   dataPermissions: {
     itemRead: 'PRIVILEGED',

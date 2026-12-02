@@ -5,11 +5,11 @@ import Transcript from '../Transcript';
 import { flag, list, shareCode } from '../core';
 import ui from '../ui.module.css';
 
-type Props = { source?: string; transcription?: string; code?: string; transcript?: string; timestamps?: string; speakers?: string; languages?: string; accent?: string };
+type Props = { source?: string; transcription?: string; code?: string; transcript?: string; timestamps?: string; speakers?: string; languages?: string; details?: string; accent?: string };
 
 function Player(p: Props) {
   const editor = useEditor();
-  const show: Show = { transcript: flag(p.transcript, true), timestamps: flag(p.timestamps, true), speakers: flag(p.speakers, true), languages: list(p.languages) };
+  const show: Show = { transcript: flag(p.transcript, true), timestamps: flag(p.timestamps, true), speakers: flag(p.speakers, true), languages: list(p.languages), details: flag(p.details, true) };
   const broadcast = p.source === 'broadcast';
   const code = shareCode(p.code);
   const id = (p.transcription ?? '').trim();
@@ -33,6 +33,6 @@ function Player(p: Props) {
   );
 }
 
-export const PROPS: (keyof Props & string)[] = ['source', 'transcription', 'code', 'transcript', 'timestamps', 'speakers', 'languages', 'accent'];
+export const PROPS: (keyof Props & string)[] = ['source', 'transcription', 'code', 'transcript', 'timestamps', 'speakers', 'languages', 'details', 'accent'];
 
 export default Player;

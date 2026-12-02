@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { dashboard } from '@wix/dashboard';
-import { Avatar, Box, Button, Card, Cell, Checkbox, Dropdown, FormField, Heading, Layout, NumberInput, Text, TextButton, ToggleSwitch } from '@wix/design-system';
+import { Avatar, Box, Button, Card, Cell, Checkbox, Dropdown, FormField, Heading, Input, Layout, NumberInput, Text, TextButton, ToggleSwitch } from '@wix/design-system';
+import { validCustomKey, type MetaMapping } from '../../../../../shared/metadata';
 import { api, confirm, errorMessage, languageOptions, SPEAKER_OPTIONS, toast, useLanguages, useTags, type SiteSettings, type Status, type Who } from '../lib/client';
 import { startConnect } from '../lib/connect';
 import { useNav } from '../nav';
@@ -83,6 +84,30 @@ export default function Settings({ status, onChange }: { status: Status; onChang
       setBusy('');
     }
   };
+
+  const setMeta = (patch: Partial<MetaMapping>) => setValues((x) => ({ ...x, metadata: { ...x.metadata, ...patch } }));
+  const meta = values.metadata;
+  const [tagText, setTagText] = useState(meta.tags.join(', '));
+  useEffect(() => setTagText(status.settings.metadata.tags.join(', ')), [status.settings.metadata.tags]);
+  const badKeys = meta.custom.filter((c) => c.key && !validCustomKey(c.key)).map((c) => c.key);
+  const source = (label: string, k: 'externalId' | 'externalUrl' | 'recordedAt' | 'description', on: string, onLabel: string, info: string) => (
+    <Cell span={6}>
+      <FormField label={label} infoContent={info}>
+        <Dropdown
+          options={[{ id: on, value: onLabel }, { id: 'off', value: 'Off' }]}
+          selectedId={meta[k]}
+          onSelect={(o) => setMeta({ [k]: String(o.id) } as Partial<MetaMapping>)}
+        />
+      </FormField>
+    </Cell>
+  );
+  const fixed = (label: string, k: 'location' | 'event' | 'license', placeholder: string) => (
+    <Cell span={4}>
+      <FormField label={label}>
+        <Input value={meta[k]} placeholder={placeholder} onChange={(e) => setMeta({ [k]: e.target.value } as Partial<MetaMapping>)} />
+      </FormField>
+    </Cell>
+  );
 
   const ws = status.workspace;
   const wsName = ws ? ws.name || (ws.personal ? 'Personal workspace' : 'Workspace') : 'Unknown workspace';
@@ -181,6 +206,63 @@ export default function Settings({ status, onChange }: { status: Status; onChang
                 </Layout>
                 <Card.Divider />
                 {toggle(values.copyToCms, (v) => set('copyToCms', v), 'Copy transcripts to the CMS', 'Finished transcripts of your media are saved in the Transcripts collection, so you can show them with datasets and dynamic pages.')}
+              </Stack>
+            </Section>
+
+            <Section title="Details and tags" subtitle="What VocalStack is told about each Media Manager file it transcribes. Sent when the file is transcribed, and again when this or the file changes.">
+              <Stack gap="SP5">
+                <Layout gap="16px">
+                  {source('External id', 'externalId', 'fileId', 'The file’s Media Manager id', 'Lets you find the transcription by the file in VocalStack. Each id is used by one transcription in the workspace: transcribing the file again moves it to the new one.')}
+                  {source('Recorded', 'recordedAt', 'uploadedAt', 'When the file was uploaded', 'Sent as the time it was recorded.')}
+                  {source('Description', 'description', 'fileName', 'The file’s name', 'Sent as the description.')}
+                  {source('External link', 'externalUrl', 'fileUrl', 'The file’s address', 'The file’s public address in the Media Manager.')}
+                </Layout>
+                <Layout gap="16px">
+                  {fixed('Location', 'location', 'Same for every file')}
+                  {fixed('Event', 'event', 'Same for every file')}
+                  {fixed('License', 'license', 'Such as CC BY 4.0')}
+                </Layout>
+                <Stack gap="SP2">
+                  <Text weight="bold">Your own fields</Text>
+                  <Muted>A field VocalStack does not have yet is added to the workspace, private until you make it public there.</Muted>
+                  {meta.custom.map((c, i) => (
+                    <Box key={i} gap="SP2" verticalAlign="middle">
+                      <Box width="35%">
+                        <Input size="small" value={c.key} placeholder="Field key, such as series" status={c.key && !validCustomKey(c.key) ? 'error' : undefined} onChange={(e) => setMeta({ custom: meta.custom.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)) })} />
+                      </Box>
+                      <Box flexGrow={1}>
+                        <Input size="small" value={c.value} placeholder="Value" onChange={(e) => setMeta({ custom: meta.custom.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })} />
+                      </Box>
+                      <TextButton size="tiny" onClick={() => setMeta({ custom: meta.custom.filter((_, j) => j !== i) })}>
+                        Remove
+                      </TextButton>
+                    </Box>
+                  ))}
+                  {badKeys.length > 0 && <Muted>Keys start with a letter and hold only letters, digits and _, up to 40. These are not saved: {badKeys.join(', ')}</Muted>}
+                  {meta.custom.length < 20 && (
+                    <Box>
+                      <TextButton size="small" onClick={() => setMeta({ custom: [...meta.custom, { key: '', value: '' }] })}>
+                        Add a field
+                      </TextButton>
+                    </Box>
+                  )}
+                </Stack>
+                <Card.Divider />
+                <Layout gap="16px">
+                  <Cell span={6}>
+                    <FormField label="Tags" infoContent="Names separated by commas. A tag VocalStack does not have yet is made. Tags taken out here come off the transcriptions this site tagged; tags added in VocalStack stay.">
+                      <Input
+                        value={tagText}
+                        placeholder="Such as Website, Sermons"
+                        onChange={(e) => {
+                          setTagText(e.target.value);
+                          setMeta({ tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean).slice(0, 20) });
+                        }}
+                      />
+                    </FormField>
+                  </Cell>
+                </Layout>
+                {toggle(meta.labelsAsTags, (v) => setMeta({ labelsAsTags: v }), 'Use the file’s labels as tags', 'Labels you gave the file in the Media Manager become VocalStack tags.')}
               </Stack>
             </Section>
 

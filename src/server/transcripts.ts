@@ -3,6 +3,8 @@ import { items } from '@wix/data';
 import { TRANSCRIPTS } from './config';
 import { site } from './sites';
 import { VocalStack } from './vocalstack';
+import { metadataFields } from './metadata';
+import { publicColumns } from '../shared/metadata';
 
 export type TranscriptRow = {
   _id?: string;
@@ -21,6 +23,15 @@ export type TranscriptRow = {
   transcriptHtml?: string;
   speakers?: string[];
   tags?: string[];
+  recordedAt?: string;
+  location?: string;
+  event?: string;
+  description?: string;
+  externalId?: string;
+  externalUrl?: string;
+  episode?: number | null;
+  license?: string;
+  metadata?: Record<string, unknown>;
   syncedAt?: Date;
 };
 
@@ -102,11 +113,12 @@ export async function syncTranscript(
   if (!s.settings.copyToCms) return;
   const vs = new VocalStack(apiKey);
   const id = encodeURIComponent(transcriptionId);
-  const [tx, snap, sum, existing] = await Promise.all([
+  const [tx, snap, sum, existing, fields] = await Promise.all([
     vs.get(`/v1/transcriptions/${id}`),
     vs.get(`/v1/transcriptions/${id}/transcript`),
     vs.get(`/v1/transcriptions/${id}/summary`).catch(() => null),
     findTranscript(transcriptionId),
+    metadataFields({ ...s, apiKey }).catch(() => []),
   ]);
   const sentences: Sentence[] = Array.isArray(snap?.sentences) ? snap.sentences : [];
   const speakers: Speaker[] = Array.isArray(snap?.speakers) ? snap.speakers : [];
@@ -135,6 +147,7 @@ export async function syncTranscript(
     transcriptHtml: html.slice(0, 900000),
     speakers: labels ? names : [],
     tags: Array.isArray(tx?.tags) ? tx.tags.map((t: { name: string }) => String(t.name)) : [],
+    ...publicColumns(tx?.metadata, fields),
     syncedAt: new Date(),
   };
   if (extra?.mediaFileId) row.mediaFileId = extra.mediaFileId;

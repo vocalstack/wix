@@ -4,7 +4,7 @@ import { TranscriptionPlayer } from '../Player';
 import { api, clock, flag, message } from '../core';
 import ui from '../ui.module.css';
 
-type Props = { tag?: string; limit?: string; transcript?: string; timestamps?: string; speakers?: string; accent?: string };
+type Props = { tag?: string; filter?: string; limit?: string; details?: string; transcript?: string; timestamps?: string; speakers?: string; accent?: string };
 type Item = { id: string; title: string; duration: number; date: string };
 
 const SAMPLE: Item[] = [
@@ -19,13 +19,13 @@ function Playlist(p: Props) {
   const [status, setStatus] = useState({ text: '', error: false });
   const [open, setOpen] = useState<{ id: string; play: boolean } | null>(null);
   const tag = (p.tag ?? '').trim();
-  const show = { transcript: flag(p.transcript, true), timestamps: flag(p.timestamps, true), speakers: flag(p.speakers, true), languages: [] };
+  const show = { transcript: flag(p.transcript, true), timestamps: flag(p.timestamps, true), speakers: flag(p.speakers, true), languages: [], details: flag(p.details, true) };
 
   useEffect(() => {
     if (editor !== false || !tag) return;
     let on = true;
     setStatus({ text: 'Loading…', error: false });
-    api<{ items: Item[] }>('public/playlist', { query: { tag, limit: p.limit || undefined } })
+    api<{ items: Item[] }>('public/playlist', { query: { tag, filter: (p.filter ?? '').trim() || undefined, limit: p.limit || undefined } })
       .then((r) => {
         if (!on) return;
         setItems(r.items);
@@ -36,7 +36,7 @@ function Playlist(p: Props) {
     return () => {
       on = false;
     };
-  }, [editor, tag, p.limit]);
+  }, [editor, tag, p.filter, p.limit]);
 
   const list = editor ? SAMPLE : items;
   const date = (d: string) => {
@@ -68,6 +68,6 @@ function Playlist(p: Props) {
   );
 }
 
-export const PROPS: (keyof Props & string)[] = ['tag', 'limit', 'transcript', 'timestamps', 'speakers', 'accent'];
+export const PROPS: (keyof Props & string)[] = ['tag', 'filter', 'limit', 'details', 'transcript', 'timestamps', 'speakers', 'accent'];
 
 export default Playlist;

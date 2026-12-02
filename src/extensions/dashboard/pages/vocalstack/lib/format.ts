@@ -62,6 +62,7 @@ export type Tx = {
   settings?: { spokenLanguage?: string | null; speakerLabels?: 'auto' | 'on' | 'off' };
   spokenLanguage?: string | null;
   tags?: { id: string; name: string; color: string }[];
+  metadata?: import('../../../../../shared/metadata').Metadata;
   broadcasts?: { id: string; name: string; shareUrl: string; code: string }[];
   source?: { kind: string; url?: string };
   ingest?: { state: string } | null;

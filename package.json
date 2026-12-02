@@ -9,6 +9,7 @@
     "generate": "wix app generate",
     "preview": "wix app preview",
     "release": "wix app release",
+    "test": "node --test src/shared/*.test.ts",
     "typecheck": "tsc --noEmit",
     "wix": "wix"
   },

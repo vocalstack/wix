@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { httpClient } from '@wix/essentials';
 import { dashboard } from '@wix/dashboard';
 import { api, ApiError, apiUrl } from '../../../../../shared/api';
+import type { MetaMapping } from '../../../../../shared/metadata';
 
 export { api, ApiError };
 
@@ -170,6 +171,7 @@ export type SiteSettings = {
   language: string;
   speakers: 'auto' | 'on' | 'off';
   copyToCms: boolean;
+  metadata: MetaMapping;
   limits: {
     record: { who: Who; maxMinutesPerDay: number; maxMinutesPerSession: number };
     upload: { who: Who; maxMinutesPerDay: number; maxFileMb: number };

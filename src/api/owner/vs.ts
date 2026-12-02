@@ -11,6 +11,7 @@ const ALLOW: Record<string, string[]> = {
     'me',
     'languages',
     'tags',
+    'metadata-fields',
     'rtmp',
     'transcriptions',
     'transcriptions/probe',

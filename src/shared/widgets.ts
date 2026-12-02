@@ -44,6 +44,8 @@ const timestamps: Field = { name: 'timestamps', label: 'Show times', kind: 'togg
 const speakers: Field = { name: 'speakers', label: 'Show speakers', kind: 'toggle', fallback: 'true' };
 const transcript: Field = { name: 'transcript', label: 'Show the transcript', kind: 'toggle', fallback: 'true' };
 const transcription: Field = { name: 'transcription', label: 'Transcript', kind: 'transcription' };
+const details: Field = { name: 'details', label: 'Show public details', kind: 'toggle', fallback: 'true', info: 'The transcription’s details marked public in VocalStack, such as when and where it was recorded.' };
+const filter: Field = { name: 'filter', label: 'Only where', kind: 'text', placeholder: 'series=Advent', info: 'Keep only the transcriptions whose VocalStack field has this value: the field’s key, =, the value. Leave empty for all.' };
 const tag: Field = { name: 'tag', label: 'Tag', kind: 'tag', info: 'Only transcriptions with this tag are shown.' };
 const spoken: Field = { name: 'language', label: 'Spoken language', kind: 'language', info: 'Leave it on Detect automatically to detect it.' };
 const speakerLabels: Field = { name: 'speakers', label: 'Speaker labels', kind: 'choice', fallback: 'site', options: SPEAKER_CHOICES };
@@ -65,6 +67,7 @@ export const WIDGETS: WidgetSpec[] = [
       timestamps,
       speakers,
       { name: 'languages', label: 'Languages offered', kind: 'languages', info: 'Leave empty to offer every language the site offers.' },
+      details,
       accent,
     ],
   },
@@ -93,7 +96,7 @@ export const WIDGETS: WidgetSpec[] = [
     help: 'The finished transcriptions with this tag, newest first. One plays at a time.',
     need: 'tag',
     height: 560,
-    fields: [tag, { name: 'limit', label: 'Items', kind: 'choice', fallback: '20', options: upTo(['5', '10', '20', '50']) }, transcript, timestamps, speakers, accent],
+    fields: [tag, filter, { name: 'limit', label: 'Items', kind: 'choice', fallback: '20', options: upTo(['5', '10', '20', '50']) }, details, transcript, timestamps, speakers, accent],
   },
   {
     id: 'summary',

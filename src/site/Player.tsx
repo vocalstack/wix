@@ -8,7 +8,7 @@ import LiveAudio, { liveAudioSupported } from './live-audio';
 import VoiceQueue from './voice-queue';
 import ui from './ui.module.css';
 
-export type Show = { transcript: boolean; timestamps: boolean; speakers: boolean; languages: string[] };
+export type Show = { transcript: boolean; timestamps: boolean; speakers: boolean; languages: string[]; details?: boolean };
 
 type PlayerData = {
   transcriptionId: string;
@@ -20,6 +20,7 @@ type PlayerData = {
   labelled: boolean;
   names?: Record<string, string>;
   sentences: Line[];
+  details?: { key: string; label: string; type: string; value: string }[];
 };
 
 function narrow(all: Lang[], wanted: string[]): Lang[] {
@@ -106,6 +107,16 @@ export function TranscriptionPlayer({ id, start, show, autoplay, controls = true
   return (
     <>
       {title && data.title && <p className={ui.title}>{data.title}</p>}
+      {show.details !== false && (data.details?.length ?? 0) > 0 && (
+        <dl className={ui.details}>
+          {data.details!.map((d) => (
+            <div key={d.key}>
+              <dt>{d.label}</dt>
+              <dd>{d.type === 'link' || d.key === 'externalUrl' ? /^https?:\/\//.test(d.value) ? <a href={d.value} target="_blank" rel="noopener noreferrer">{d.value}</a> : d.value : d.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {useFile && data.video ? <video {...mediaProps} playsInline /> : <audio {...mediaProps} />}
       {(langs.length > 0 || listen.voiced) && (
         <div className={ui.row}>

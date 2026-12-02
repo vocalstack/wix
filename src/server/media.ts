@@ -7,6 +7,8 @@ import { settleUsage, type Settings, type Site } from './sites';
 import { messageOf, vsRequest } from './proxy';
 import { syncTranscript, transcriptsFor } from './transcripts';
 import { VocalStack } from './vocalstack';
+import { clashMessage, sendMetadata, sendTags } from './metadata';
+import { desiredFor, stamp, type Metadata } from '../shared/metadata';
 
 export const JOBS = `${APP_NAMESPACE}/jobs`;
 
@@ -28,6 +30,10 @@ export type Job = {
   visitor?: boolean;
   usageId?: string;
   checkedAt?: number;
+  sentMeta?: string;
+  sentTags?: string[];
+  metaStamp?: string;
+  metaError?: string;
 };
 
 export type MediaFile = {
@@ -79,6 +85,19 @@ export function durationOf(d: Descriptor): number | null {
   return r.length ? Math.max(...r) : null;
 }
 
+function contentOf(d: Descriptor) {
+  return { id: d._id ?? '', name: d.displayName ?? '', url: d.url ?? '', createdAt: d._createdDate ?? null, labels: d.labels ?? [] };
+}
+
+function sentOf(job: Job | null): Metadata | null {
+  if (!job?.sentMeta) return null;
+  try {
+    return JSON.parse(job.sentMeta) as Metadata;
+  } catch {
+    return null;
+  }
+}
+
 function thumbOf(d: Descriptor): string | null {
   const t = (d as { thumbnailUrl?: string | null }).thumbnailUrl;
   return typeof t === 'string' && t ? t : null;
@@ -110,7 +129,7 @@ export async function forgetTranscriptionJob(transcriptionId: string): Promise<v
   if (j?._id) await remove(JOBS, j._id);
 }
 
-export async function listMedia(opts: { cursor?: string; search?: string; type?: string; limit?: number }): Promise<{ files: MediaFile[]; nextCursor: string | null; total: number | null }> {
+export async function listMedia(opts: { cursor?: string; search?: string; type?: string; limit?: number; site?: Site & { apiKey: string } }): Promise<{ files: MediaFile[]; nextCursor: string | null; total: number | null }> {
   const mediaTypes = (opts.type === 'audio' ? ['AUDIO'] : opts.type === 'video' ? ['VIDEO'] : ['AUDIO', 'VIDEO']) as ('AUDIO' | 'VIDEO')[];
   const paging = { limit: Math.max(1, Math.min(50, opts.limit ?? 20)), cursor: opts.cursor || undefined };
   const res = opts.search
@@ -124,10 +143,15 @@ export async function listMedia(opts: { cursor?: string; search?: string; type?:
   const rows = await transcriptsFor(tids);
   const published = new Set(rows.map((r) => r.transcriptionId));
   const out: MediaFile[] = [];
+  let resend = 3;
   for (const f of list) {
     const kind = kindOf(f);
     if (!kind || !f._id) continue;
-    const job = byFile.get(f._id) ?? null;
+    let job = byFile.get(f._id) ?? null;
+    if (job && opts.site && resend > 0 && job.transcriptionId && !job.visitor && !PENDING.includes(job.state) && job.metaStamp !== stamp(desiredFor(contentOf(f), opts.site.settings.metadata))) {
+      resend--;
+      job = await syncMediaMetadata(opts.site, job, f).catch(() => job);
+    }
     out.push({
       id: f._id,
       name: f.displayName ?? 'Untitled',
@@ -170,6 +194,11 @@ export async function startMediaJob(
   const settings: Record<string, unknown> = { speakerLabels: speakers };
   if (language) settings.spokenLanguage = language;
   if (opts.maxDurationS) settings.maxDurationS = Math.max(60, Math.round(opts.maxDurationS));
+  const desired = desiredFor(contentOf(file), s.settings.metadata);
+  const externalId = typeof desired.metadata.externalId === 'string' ? desired.metadata.externalId : '';
+  if (externalId && existing?.transcriptionId && sentOf(existing)?.externalId === externalId) {
+    await new VocalStack(s.apiKey).patch(`/v1/transcriptions/${encodeURIComponent(existing.transcriptionId)}`, { metadata: { externalId: null } }).catch(() => undefined);
+  }
   const job: Job = {
     ...(existing ?? {}),
     fileId,
@@ -186,18 +215,62 @@ export async function startMediaJob(
     usageId: opts.usageId ?? '',
     checkedAt: Date.now(),
     transcriptionId: '',
+    sentMeta: '',
+    sentTags: [],
+    metaStamp: '',
+    metaError: '',
   };
   const saved = await saveJob(job);
   const idem = opts.auto ? `wix-auto-${fileId}` : `wix-${fileId}-${crypto.randomUUID()}`;
-  const res = await vsRequest(s.apiKey, 'POST', 'transcriptions', { body: { url, name, settings }, headers: { 'Idempotency-Key': idem.slice(0, 200) } });
+  const res = await vsRequest(s.apiKey, 'POST', 'transcriptions', { body: { url, name, settings, ...(Object.keys(desired.metadata).length ? { metadata: desired.metadata } : {}) }, headers: { 'Idempotency-Key': idem.slice(0, 200) } });
   const data = (await res.json().catch(() => null)) as { id?: string; job?: { state?: string; progress?: { pct?: number } } } | null;
   if (!res.ok || !data?.id) {
     const m = res.ok ? { status: 502, message: 'VocalStack did not start a job.', code: 'no_job' } : messageOf(res.status, data);
+    if (res.status === 409 && m.code === 'conflict' && externalId) {
+      m.message = clashMessage(externalId);
+      m.code = 'external_id_taken';
+    }
     await saveJob({ ...saved, state: 'failed', error: m.message });
     if (opts.usageId) await settleUsage(opts.usageId, 0).catch(() => undefined);
     throw new HttpError(m.status, m.message, m.code);
   }
-  return saveJob({ ...saved, transcriptionId: data.id, state: data.job?.state ?? 'queued', pct: data.job?.progress?.pct ?? 0 });
+  let started = await saveJob({ ...saved, transcriptionId: data.id, state: data.job?.state ?? 'queued', pct: data.job?.progress?.pct ?? 0, sentMeta: JSON.stringify(desired.metadata) });
+  let metaError = '';
+  try {
+    await sendTags(s, data.id, [], desired.tags, []);
+  } catch (e) {
+    metaError = (e as Error).message;
+  }
+  started = await saveJob({ ...started, sentTags: desired.tags, metaStamp: metaError ? '' : stamp(desired), metaError });
+  return started;
+}
+
+export async function syncMediaMetadata(s: Site & { apiKey: string }, job: Job, file?: Descriptor): Promise<Job> {
+  if (!job.transcriptionId || job.visitor) return job;
+  let d = file;
+  if (!d) {
+    try {
+      d = await getFile(job.fileId);
+    } catch {
+      return job;
+    }
+  }
+  const desired = desiredFor(contentOf(d), s.settings.metadata);
+  const st = stamp(desired);
+  if (job.metaStamp === st) return job;
+  const id = encodeURIComponent(job.transcriptionId);
+  const vs = new VocalStack(s.apiKey);
+  try {
+    const tx = await vs.get(`/v1/transcriptions/${id}`);
+    const current: string[] = Array.isArray(tx?.tags) ? tx.tags.map((t: { name: string }) => String(t.name)) : [];
+    await sendMetadata(s, job.transcriptionId, desired.metadata, sentOf(job));
+    await sendTags(s, job.transcriptionId, current, desired.tags, job.sentTags ?? []);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) return job;
+    const msg = (e as Error).message;
+    return job.metaError === msg ? job : saveJob({ ...job, metaError: msg });
+  }
+  return saveJob({ ...job, sentMeta: JSON.stringify(desired.metadata), sentTags: desired.tags, metaStamp: st, metaError: '' });
 }
 
 export async function refreshJob(s: Site & { apiKey: string }, job: Job, allowSync: boolean): Promise<{ job: Job; synced: boolean }> {
@@ -224,6 +297,7 @@ export async function refreshJob(s: Site & { apiKey: string }, job: Job, allowSy
     }
   }
   let synced = false;
+  if (next.state === 'done' && !next.metaStamp && !next.visitor) next = await syncMediaMetadata(s, next).catch(() => next);
   if (allowSync && next.state === 'done' && !next.synced && !next.visitor) {
     if (s.settings.copyToCms) {
       await syncTranscript(s.instanceId, s.apiKey, next.transcriptionId!, { mediaFileId: next.fileId, mediaUrl: next.mediaUrl, mediaType: next.mediaType });
