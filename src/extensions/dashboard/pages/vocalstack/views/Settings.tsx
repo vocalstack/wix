@@ -135,9 +135,19 @@ export default function Settings({ status, onChange }: { status: Status; onChang
               <ToggleSwitch checked={values.autoTranscribe} onChange={(e) => set('autoTranscribe', e.target.checked)} />
               <Box direction="vertical">
                 <Text>Transcribe new uploads</Text>
-                <Muted>Audio and video added to the Media Manager is transcribed as soon as Wix has it ready.</Muted>
+                <Muted>Audio and video added to the Media Manager is transcribed as soon as Wix has it ready. Files visitors send through forms are left alone.</Muted>
               </Box>
             </Box>
+            {values.autoTranscribe && (
+              <Stack gap="SP2">
+                <Box width="220px">
+                  <FormField label="Minutes a day, new uploads">
+                    <NumberInput min={0} max={10000} value={values.autoMaxMinutesPerDay} onChange={(v) => set('autoMaxMinutesPerDay', Number(v) || 0)} />
+                  </FormField>
+                </Box>
+                <Muted>Used today: {minutes(status.usageToday?.autoSeconds)} of {values.autoMaxMinutesPerDay} min. Files past this wait for you to transcribe them from the Media tab.</Muted>
+              </Stack>
+            )}
             <Box gap="SP4">
               <Box width="280px">
                 <FormField label="Spoken language">

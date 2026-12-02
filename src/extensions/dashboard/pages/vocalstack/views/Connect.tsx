@@ -5,7 +5,7 @@ import { startConnect } from '../lib/connect';
 import { useNav } from '../nav';
 import { ErrorBox, Muted, Note, Stack } from '../ui';
 
-export default function Connect({ onConnected }: { onConnected: () => void }) {
+export default function Connect({ onConnected, keyLost = false }: { onConnected: () => void; keyLost?: boolean }) {
   const { pageId } = useNav();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -49,6 +49,11 @@ export default function Connect({ onConnected }: { onConnected: () => void }) {
           <Text>
             VocalStack transcribes the audio and video on this site, tells speakers apart, translates, writes summaries and runs live broadcasts. Sign in to VocalStack and pick the workspace this site should use: everything the site transcribes is saved and billed there.
           </Text>
+          {keyLost && (
+            <Note title="Connect again">
+              <Text size="small">This site was connected to VocalStack, but its saved key can no longer be read. Connect again to keep transcribing. The widgets stay off until you do.</Text>
+            </Note>
+          )}
           <ErrorBox error={error} onClose={() => setError('')} />
           {waiting && (
             <Note title="Finish in the new tab">

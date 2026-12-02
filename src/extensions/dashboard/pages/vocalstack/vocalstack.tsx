@@ -115,7 +115,7 @@ const VocalStackPage: FC = () => {
 
   let body: React.ReactNode;
   if (!status || route[0] === 'connected') body = error ? <ErrorBox error={error} /> : <Spinner />;
-  else if (!status.connected) body = <Connect onConnected={load} />;
+  else if (!status.connected) body = <Connect onConnected={load} keyLost={Boolean(status.keyLost)} />;
   else {
     const [root, a] = route;
     const s = status.settings;

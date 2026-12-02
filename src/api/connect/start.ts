@@ -4,6 +4,8 @@ import { randomToken, s256 } from '../../server/crypto';
 import { body, handle, HttpError, owner, str } from '../../server/http';
 import { setPending, site } from '../../server/sites';
 
+const DASHBOARD_HOSTS = ['manage.wix.com'];
+
 export const POST: APIRoute = handle(async ({ request }) => {
   const me = await owner();
   const b = await body(request);
@@ -14,11 +16,13 @@ export const POST: APIRoute = handle(async ({ request }) => {
   } catch {
     throw new HttpError(400, 'returnUrl must be the dashboard page’s address.', 'bad_return');
   }
-  if (u.protocol !== 'https:' || u.hash) throw new HttpError(400, 'returnUrl must be an https address with no #fragment.', 'bad_return');
+  if (u.protocol !== 'https:' || u.hash || u.username || u.password || u.port || !DASHBOARD_HOSTS.includes(u.hostname) || !u.pathname.startsWith('/dashboard/')) {
+    throw new HttpError(400, 'returnUrl must be this site’s Wix dashboard page.', 'bad_return');
+  }
   const siteName = str(b.siteName, 88) || 'Wix site';
   const state = randomToken(24);
   const verifier = randomToken(48);
-  await setPending(me.instanceId, { state, verifier, redirect, at: Date.now() });
+  await setPending(me.subjectId, { state, verifier, redirect, at: Date.now() });
   const s = await site(me.instanceId);
   const q = new URLSearchParams({
     response_type: 'code',

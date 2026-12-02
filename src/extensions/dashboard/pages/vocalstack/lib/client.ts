@@ -78,7 +78,8 @@ export async function confirm(title: string, message: string, confirmText: strin
     const r = (await modalClosed) as { confirmed?: boolean } | undefined;
     return Boolean(r?.confirmed);
   } catch {
-    return window.confirm(`${title}\n\n${message}`);
+    toast('This could not be confirmed. Reload the page and try again.', 'error');
+    return false;
   }
 }
 
@@ -152,18 +153,20 @@ export const SPEAKER_OPTIONS = [
 
 export type Status = {
   connected: boolean;
+  keyLost?: boolean;
   keySource?: 'connect' | 'pasted' | '';
   workspace?: { id: string; name: string; personal: boolean; iconUrl: string | null } | null;
   problem?: string;
   balance?: { credit: number | null; plan: string | null; canStart: boolean; canStartLive: boolean } | null;
   settings: SiteSettings;
-  usageToday?: { day: string; recordSeconds: number; uploadSeconds: number };
+  usageToday?: { day: string; recordSeconds: number; uploadSeconds: number; autoSeconds: number } | null;
 };
 
 export type Who = 'nobody' | 'members' | 'anyone';
 
 export type SiteSettings = {
   autoTranscribe: boolean;
+  autoMaxMinutesPerDay: number;
   language: string;
   speakers: 'auto' | 'on' | 'off';
   copyToCms: boolean;

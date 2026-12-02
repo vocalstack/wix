@@ -19,6 +19,8 @@ export default {
     { key: 'synced', displayName: 'Copied to CMS', type: 'BOOLEAN' },
     { key: 'auto', displayName: 'Started on upload', type: 'BOOLEAN' },
     { key: 'checkedAt', displayName: 'Checked', type: 'NUMBER' },
+    { key: 'visitor', displayName: 'Sent by a visitor', type: 'BOOLEAN' },
+    { key: 'usageId', displayName: 'Spend entry', type: 'TEXT' },
   ],
   dataPermissions: {
     itemRead: 'PRIVILEGED',

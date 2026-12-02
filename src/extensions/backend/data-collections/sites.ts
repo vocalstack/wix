@@ -12,8 +12,6 @@ export default {
     { key: 'keySource', displayName: 'Key source', type: 'TEXT' },
     { key: 'workspace', displayName: 'Workspace', type: 'OBJECT', objectOptions: { fields: [] } },
     { key: 'settings', displayName: 'Settings', type: 'OBJECT', objectOptions: { fields: [] } },
-    { key: 'pending', displayName: 'Pending connect', type: 'OBJECT', objectOptions: { fields: [] } },
-    { key: 'usage', displayName: 'Widget spend', type: 'OBJECT', objectOptions: { fields: [] } },
   ],
   dataPermissions: {
     itemRead: 'PRIVILEGED',
@@ -21,6 +19,6 @@ export default {
     itemUpdate: 'PRIVILEGED',
     itemRemove: 'PRIVILEGED',
   },
-  indexes: [],
+  indexes: [{ fields: [{ path: 'instanceId', order: 'ASC' }], unique: true }],
   initialData: [],
 } satisfies DataCollection;

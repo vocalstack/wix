@@ -7,3 +7,5 @@ export const API_URL = (process.env.VOCALSTACK_API_URL || 'https://api.vocalstac
 export const DASHBOARD_URL = (process.env.VOCALSTACK_DASHBOARD_URL || 'https://app.vocalstack.com').replace(/\/+$/, '');
 
 export const KEY_PREFIX = 'vs_key_';
+export const USAGE = `${APP_NAMESPACE}/usage`;
+export const CONNECTS = `${APP_NAMESPACE}/connects`;
