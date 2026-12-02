@@ -146,6 +146,20 @@ export async function addUsage(instanceId: string, kind: 'record' | 'upload', se
   return u;
 }
 
+export async function settleUsage(instanceId: string, kind: 'record' | 'upload', key: string, day: string, reserved: number, actual: number): Promise<boolean> {
+  if (day !== today()) return false;
+  const r = await row(instanceId);
+  const base = r?.usage && r.usage.day === today() ? r.usage : { day: today(), recordSeconds: 0, uploadSeconds: 0 };
+  const settled = Array.isArray((base as Usage & { settled?: string[] }).settled) ? [...(base as Usage & { settled?: string[] }).settled!] : [];
+  if (settled.includes(key)) return false;
+  const diff = Math.round(Math.max(0, actual) - Math.max(0, reserved));
+  const u = { ...base, settled: [...settled, key].slice(-300) };
+  if (kind === 'record') u.recordSeconds = Math.max(0, u.recordSeconds + diff);
+  else u.uploadSeconds = Math.max(0, u.uploadSeconds + diff);
+  await save(instanceId, { usage: u });
+  return true;
+}
+
 export async function forget(instanceId: string): Promise<void> {
   const r = await row(instanceId);
   if (r?._id) await remove(SITES, r._id);

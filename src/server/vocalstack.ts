@@ -46,7 +46,7 @@ export class VocalStack {
     if (!res.ok) {
       const msg = data?.error?.message ?? data?.message ?? data?.error_description ?? (typeof data?.error === 'string' ? data.error : '') ?? '';
       if (res.status === 401) throw new HttpError(409, 'VocalStack no longer accepts this site’s key. Connect again from Settings.', 'key_rejected');
-      throw new HttpError(res.status >= 500 ? 502 : res.status, msg || `VocalStack answered ${res.status}.`, data?.error?.code ?? 'vocalstack');
+      throw new HttpError(res.status >= 500 ? 502 : res.status, msg || `VocalStack answered ${res.status}.`, data?.error?.code ?? (typeof data?.code === 'string' ? data.code : 'vocalstack'));
     }
     return data as T;
   }
