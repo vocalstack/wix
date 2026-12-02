@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Box, Button, Card, Dropdown, FormField, Input, RadioGroup, SegmentedToggle, Text, TextButton, ToggleSwitch } from '@wix/design-system';
+import { Box, Button, Cell, Dropdown, FormField, Input, Layout, RadioGroup, SegmentedToggle, Text, TextButton, ToggleSwitch } from '@wix/design-system';
 import { canCaptureTab, canRecord, requestStream } from '../lib/capture';
 import { errorMessage, languageOptions, seg, SPEAKER_OPTIONS, useLanguages, vs, type SiteSettings } from '../lib/client';
 import { seconds, type Tx } from '../lib/format';
 import { useNav } from '../nav';
-import { ErrorBox, Muted, Note, Stack } from '../ui';
+import { Actions, ErrorBox, Muted, Note, Screen, Section, Stack } from '../ui';
 import { LiveRecorder } from './LiveRecorder';
 
 type Probe = { ok: boolean; kind: string; title?: string | null; durationS?: number | null; problem?: string | null; media?: { url: string; title?: string | null }[]; siteName?: string | null; error?: string };
@@ -125,15 +125,19 @@ export default function NewTranscription({ defaults }: { defaults: SiteSettings 
     }
   };
 
+  const crumbs = [{ label: 'Transcriptions', to: '/transcriptions' }, { label: 'New transcription' }];
+
   if (recording) {
     return (
-      <Card>
-        <Card.Header title={name.trim() || 'Live transcription'} />
-        <Card.Divider />
-        <Card.Content>
-          <LiveRecorder stream={recording.stream} transcriptionId={recording.transcriptionId} streamUrl={recording.streamUrl} onFinished={() => done(recording.transcriptionId)} pausable />
-        </Card.Content>
-      </Card>
+      <Screen title={name.trim() || 'Live transcription'} crumbs={[{ label: 'Transcriptions' }, { label: name.trim() || 'Live transcription' }]}>
+        <Layout>
+          <Cell span={8}>
+            <Section title="Recording">
+              <LiveRecorder stream={recording.stream} transcriptionId={recording.transcriptionId} streamUrl={recording.streamUrl} onFinished={() => done(recording.transcriptionId)} pausable />
+            </Section>
+          </Cell>
+        </Layout>
+      </Screen>
     );
   }
 
@@ -143,127 +147,153 @@ export default function NewTranscription({ defaults }: { defaults: SiteSettings 
     { value: 'stream', label: 'A stream VocalStack listens to (YouTube live, radio, HLS)' },
   ];
 
+  const primary =
+    kind === 'link' ? (
+      <Button onClick={() => fromLink(Boolean(existing))} disabled={!url.trim() || Boolean(busy)}>
+        {busy === 'link' ? 'Starting…' : existing ? 'Transcribe again' : 'Transcribe'}
+      </Button>
+    ) : (
+      <Button onClick={live} disabled={(liveSource === 'stream' && !url.trim()) || Boolean(busy)}>
+        {busy === 'live' ? 'Starting…' : liveSource === 'stream' ? 'Start live transcription' : 'Start recording'}
+      </Button>
+    );
+
   return (
-    <Card>
-      <Card.Header title="New transcription" subtitle="To transcribe a file, add it to the Media Manager and transcribe it on the Media tab." />
-      <Card.Divider />
-      <Card.Content>
-        <Box direction="vertical" gap="SP4" maxWidth="640px">
-          <SegmentedToggle selected={kind} onClick={(_, v) => setKind(v as 'link' | 'live')}>
-            <SegmentedToggle.Button value="link">From a link</SegmentedToggle.Button>
-            <SegmentedToggle.Button value="live">Live</SegmentedToggle.Button>
-          </SegmentedToggle>
-
-          {kind === 'link' && (
-            <Stack gap="SP3">
-              <FormField label="Link to audio or video" statusMessage="A file’s address, or a page with a recording, such as YouTube, Vimeo or a podcast episode.">
-                <Box gap="SP2">
-                  <Box flexGrow={1}>
-                    <Input
-                      value={url}
-                      onChange={(e) => {
-                        setUrl(e.target.value);
-                        setProbe(null);
-                        setExisting(null);
-                      }}
-                      placeholder="https://"
-                    />
-                  </Box>
-                  <Button priority="secondary" onClick={check} disabled={!url.trim() || Boolean(busy)}>
-                    {busy === 'probe' ? 'Checking…' : 'Check link'}
-                  </Button>
-                </Box>
-              </FormField>
-              {probe?.error && <Note appearance="warning">{probe.error}</Note>}
-              {probe && !probe.error && !probe.ok && !probe.media?.length && <Note appearance="warning">{probe.problem || 'VocalStack could not find a recording at this link.'}</Note>}
-              {probe?.ok && probe.title && <Muted>Found: {probe.title}</Muted>}
-              {(probe?.media?.length ?? 0) > 1 && <Note>This page has {probe!.media!.length} recordings. Each one becomes its own transcription.</Note>}
-              {existing && (
-                <Note title="You already have this one">
-                  <Box gap="SP2" verticalAlign="middle">
-                    <Text size="small">{existing.name}. Transcribing it again is billed again.</Text>
-                    <TextButton size="small" onClick={() => go(`/transcriptions/${existing.id}`)}>
-                      Open it
-                    </TextButton>
-                  </Box>
-                </Note>
+    <Screen
+      title="New transcription"
+      subtitle="To transcribe a file, add it to the Media Manager and transcribe it on the Media tab."
+      crumbs={crumbs}
+      back="/transcriptions"
+      actions={
+        <>
+          <Button priority="secondary" onClick={() => go('/transcriptions')}>
+            Cancel
+          </Button>
+          {primary}
+        </>
+      }
+    >
+      <Layout>
+        <Cell span={8}>
+          <Box direction="vertical" gap="SP6">
+            <Section
+              title="Audio"
+              suffix={
+                <SegmentedToggle selected={kind} onClick={(_, v) => setKind(v as 'link' | 'live')}>
+                  <SegmentedToggle.Button value="link">From a link</SegmentedToggle.Button>
+                  <SegmentedToggle.Button value="live">Live</SegmentedToggle.Button>
+                </SegmentedToggle>
+              }
+            >
+              {kind === 'link' && (
+                <Stack gap="SP3">
+                  <FormField label="Link to audio or video" statusMessage="A file’s address, or a page with a recording, such as YouTube, Vimeo or a podcast episode.">
+                    <Box gap="SP2">
+                      <Box flexGrow={1}>
+                        <Input
+                          value={url}
+                          onChange={(e) => {
+                            setUrl(e.target.value);
+                            setProbe(null);
+                            setExisting(null);
+                          }}
+                          placeholder="https://"
+                        />
+                      </Box>
+                      <Button priority="secondary" onClick={check} disabled={!url.trim() || Boolean(busy)}>
+                        {busy === 'probe' ? 'Checking…' : 'Check link'}
+                      </Button>
+                    </Box>
+                  </FormField>
+                  {probe?.error && <Note appearance="warning">{probe.error}</Note>}
+                  {probe && !probe.error && !probe.ok && !probe.media?.length && <Note appearance="warning">{probe.problem || 'VocalStack could not find a recording at this link.'}</Note>}
+                  {probe?.ok && probe.title && <Muted>Found: {probe.title}</Muted>}
+                  {(probe?.media?.length ?? 0) > 1 && <Note>This page has {probe!.media!.length} recordings. Each one becomes its own transcription.</Note>}
+                  {existing && (
+                    <Note title="You already have this one">
+                      <Box gap="SP2" verticalAlign="middle">
+                        <Text size="small">{existing.name}. Transcribing it again is billed again.</Text>
+                        <TextButton size="small" onClick={() => go(`/transcriptions/${existing.id}`)}>
+                          Open it
+                        </TextButton>
+                      </Box>
+                    </Note>
+                  )}
+                  <Layout gap="16px">
+                    <Cell span={4}>
+                      <FormField label="From (optional)">
+                        <Input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="0:00" />
+                      </FormField>
+                    </Cell>
+                    <Cell span={4}>
+                      <FormField label="To (optional)">
+                        <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="the end" />
+                      </FormField>
+                    </Cell>
+                  </Layout>
+                  <Muted>Transcribe only a part, and pay only for that part.</Muted>
+                </Stack>
               )}
-              <Box gap="SP4">
-                <Box width="160px">
-                  <FormField label="From (optional)">
-                    <Input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="0:00" />
-                  </FormField>
-                </Box>
-                <Box width="160px">
-                  <FormField label="To (optional)">
-                    <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="the end" />
-                  </FormField>
-                </Box>
-              </Box>
-              <Muted>Transcribe only a part, and pay only for that part.</Muted>
-            </Stack>
-          )}
 
-          {kind === 'live' && (
-            <Stack gap="SP3">
-              {probe?.kind === 'live' && <Note>This link is a live stream, so it is transcribed live.</Note>}
-              <FormField label="Audio">
-                <RadioGroup value={liveSource} onChange={(v) => setLiveSource(v as 'mic' | 'tab' | 'stream')}>
-                  {sources.map((s) => (
-                    <RadioGroup.Radio key={s.value} value={s.value}>
-                      {s.label}
-                    </RadioGroup.Radio>
-                  ))}
-                </RadioGroup>
-              </FormField>
-              {liveSource === 'stream' && (
-                <FormField label="Stream address">
-                  <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+              {kind === 'live' && (
+                <Stack gap="SP3">
+                  {probe?.kind === 'live' && <Note>This link is a live stream, so it is transcribed live.</Note>}
+                  <FormField label="Audio">
+                    <RadioGroup value={liveSource} onChange={(v) => setLiveSource(v as 'mic' | 'tab' | 'stream')}>
+                      {sources.map((s) => (
+                        <RadioGroup.Radio key={s.value} value={s.value}>
+                          {s.label}
+                        </RadioGroup.Radio>
+                      ))}
+                    </RadioGroup>
+                  </FormField>
+                  {liveSource === 'stream' && (
+                    <FormField label="Stream address">
+                      <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+                    </FormField>
+                  )}
+                  <Muted>
+                    {liveSource === 'stream'
+                      ? 'Live audio is billed by the minute while it records. Stop it from the transcription when you are done.'
+                      : 'Live audio is billed by the minute while it records. The transcript appears as you speak; press Stop when you are done.'}
+                  </Muted>
+                  <Muted>To show it live on your site, record on a broadcast instead (Broadcasts tab).</Muted>
+                </Stack>
+              )}
+            </Section>
+            <Section title="Options">
+              <Stack gap="SP4">
+                <FormField label="Name (optional)">
+                  <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
                 </FormField>
-              )}
-              <Muted>
-                {liveSource === 'stream'
-                  ? 'Live audio is billed by the minute while it records. Stop it from the transcription when you are done.'
-                  : 'Live audio is billed by the minute while it records. The transcript appears as you speak; press Stop when you are done.'}
-              </Muted>
-              <Muted>To show it live on your site, record on a broadcast instead (Broadcasts tab).</Muted>
-            </Stack>
-          )}
-
-          <FormField label="Name (optional)">
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-          </FormField>
-          <Box gap="SP4">
-            <Box width="280px">
-              <FormField label="Spoken language">
-                <Dropdown options={languageOptions(languages)} selectedId={language} onSelect={(o) => setLanguage(String(o.id))} />
-              </FormField>
-            </Box>
-            <Box width="200px">
-              <FormField label="Speaker labels">
-                <Dropdown options={SPEAKER_OPTIONS} selectedId={speakers} onSelect={(o) => setSpeakers(String(o.id))} />
-              </FormField>
-            </Box>
+                <Layout gap="16px">
+                  <Cell span={6}>
+                    <FormField label="Spoken language">
+                      <Dropdown options={languageOptions(languages)} selectedId={language} onSelect={(o) => setLanguage(String(o.id))} />
+                    </FormField>
+                  </Cell>
+                  <Cell span={6}>
+                    <FormField label="Speaker labels">
+                      <Dropdown options={SPEAKER_OPTIONS} selectedId={speakers} onSelect={(o) => setSpeakers(String(o.id))} />
+                    </FormField>
+                  </Cell>
+                </Layout>
+                <Box gap="SP3" verticalAlign="middle">
+                  <ToggleSwitch checked={summary} onChange={(e) => setSummary(e.target.checked)} />
+                  <Text>Write a title and summary</Text>
+                </Box>
+                <ErrorBox error={error} onClose={() => setError('')} />
+                <Actions>
+                  <TextButton skin="dark" onClick={() => go('/transcriptions')}>
+                    Cancel
+                  </TextButton>
+                  {primary}
+                </Actions>
+              </Stack>
+            </Section>
           </Box>
-          <Box gap="SP3" verticalAlign="middle">
-            <ToggleSwitch checked={summary} onChange={(e) => setSummary(e.target.checked)} />
-            <Text>Write a title and summary</Text>
-          </Box>
-          <ErrorBox error={error} onClose={() => setError('')} />
-          <Box gap="SP2">
-            {kind === 'link' ? (
-              <Button onClick={() => fromLink(Boolean(existing))} disabled={!url.trim() || Boolean(busy)}>
-                {busy === 'link' ? 'Starting…' : existing ? 'Transcribe again' : 'Transcribe'}
-              </Button>
-            ) : (
-              <Button onClick={live} disabled={(liveSource === 'stream' && !url.trim()) || Boolean(busy)}>
-                {busy === 'live' ? 'Starting…' : liveSource === 'stream' ? 'Start live transcription' : 'Start recording'}
-              </Button>
-            )}
-            <TextButton onClick={() => go('/transcriptions')}>Cancel</TextButton>
-          </Box>
-        </Box>
-      </Card.Content>
-    </Card>
+        </Cell>
+      </Layout>
+    </Screen>
   );
 }

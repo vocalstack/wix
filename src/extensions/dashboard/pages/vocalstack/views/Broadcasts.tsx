@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, Box, Button, Card, Dropdown, FormField, Input, RadioGroup, Table, Text, TextButton } from '@wix/design-system';
+import { Badge, Box, Button, Card, Cell, Dropdown, FormField, Input, Layout, RadioGroup, Table, TableToolbar, Text, TextButton } from '@wix/design-system';
+import { Add } from '@wix/wix-ui-icons-common/lazy';
 import { errorMessage, languageName, languageOptions, SPEAKER_OPTIONS, useLanguages, vs, type SiteSettings } from '../lib/client';
 import { bareUrl, slugify, when } from '../lib/format';
 import { useNav } from '../nav';
-import { ErrorBox, Muted, Spinner, Stack } from '../ui';
+import { Actions, ErrorBox, Muted, Screen, Section, Spinner, Stack } from '../ui';
 
 export type Broadcast = {
   id: string;
@@ -34,7 +35,7 @@ export function BroadcastFields({ values, onChange, creating = false, suggestion
   const languages = useLanguages();
   const codeError = values.code && values.code.length < CODE_MIN ? 'At least 6 characters.' : '';
   return (
-    <Stack gap="SP3">
+    <Stack gap="SP4">
       <FormField label="Name">
         <Input value={values.name} maxLength={120} onChange={(e) => onChange({ ...values, name: e.target.value, ...(creating && !values.codeTouched ? { code: slugify(e.target.value) } : {}) })} />
       </FormField>
@@ -51,18 +52,18 @@ export function BroadcastFields({ values, onChange, creating = false, suggestion
           ))}
         </Box>
       )}
-      <Box gap="SP4">
-        <Box width="280px">
+      <Layout gap="16px">
+        <Cell span={6}>
           <FormField label="Spoken language">
             <Dropdown options={languageOptions(languages)} selectedId={values.language} onSelect={(o) => onChange({ ...values, language: String(o.id) })} />
           </FormField>
-        </Box>
-        <Box width="200px">
+        </Cell>
+        <Cell span={6}>
           <FormField label="Speaker labels">
             <Dropdown options={SPEAKER_OPTIONS} selectedId={values.speakers} onSelect={(o) => onChange({ ...values, speakers: String(o.id) })} />
           </FormField>
-        </Box>
-      </Box>
+        </Cell>
+      </Layout>
       <FormField label="Who can follow it">
         <RadioGroup value={values.access} onChange={(v) => onChange({ ...values, access: v as 'public' | 'private' })}>
           <RadioGroup.Radio value="public">Anyone with the link</RadioGroup.Radio>
@@ -111,23 +112,37 @@ export function NewBroadcast({ defaults }: { defaults: SiteSettings }) {
       setBusy(false);
     }
   };
+  const actions = (
+    <>
+      <Button priority="secondary" onClick={() => go('/broadcasts')}>
+        Cancel
+      </Button>
+      <Button onClick={create} disabled={Boolean(invalid) || busy}>
+        {busy ? 'Creating…' : 'Create broadcast'}
+      </Button>
+    </>
+  );
   return (
-    <Card>
-      <Card.Header title="New broadcast" subtitle="A broadcast is one public link. Listeners open it, or the VocalStack Player on your site, to read and hear the transcript live in their language." />
-      <Card.Divider />
-      <Card.Content>
-        <Box direction="vertical" gap="SP4" maxWidth="640px">
-          <BroadcastFields values={values} onChange={setValues} creating suggestions={suggestions} />
-          <ErrorBox error={error} onClose={() => setError('')} />
-          <Box gap="SP2">
-            <Button onClick={create} disabled={Boolean(invalid) || busy}>
-              {busy ? 'Creating…' : 'Create broadcast'}
-            </Button>
-            <TextButton onClick={() => go('/broadcasts')}>Cancel</TextButton>
-          </Box>
-        </Box>
-      </Card.Content>
-    </Card>
+    <Screen title="New broadcast" crumbs={[{ label: 'Broadcasts', to: '/broadcasts' }, { label: 'New broadcast' }]} back="/broadcasts" actions={actions}>
+      <Layout>
+        <Cell span={8}>
+          <Section title="Broadcast details" subtitle="A broadcast is one public link. Listeners open it, or the VocalStack Player on your site, to read and hear the transcript live in their language.">
+            <Stack gap="SP4">
+              <BroadcastFields values={values} onChange={setValues} creating suggestions={suggestions} />
+              <ErrorBox error={error} onClose={() => setError('')} />
+              <Actions>
+                <TextButton skin="dark" onClick={() => go('/broadcasts')}>
+                  Cancel
+                </TextButton>
+                <Button onClick={create} disabled={Boolean(invalid) || busy}>
+                  {busy ? 'Creating…' : 'Create broadcast'}
+                </Button>
+              </Actions>
+            </Stack>
+          </Section>
+        </Cell>
+      </Layout>
+    </Screen>
   );
 }
 
@@ -164,9 +179,9 @@ export default function Broadcasts() {
       render: (b: Broadcast) => {
         const live = liveOf(b);
         return (
-          <Box direction="vertical">
+          <Box direction="vertical" gap="SP1" minWidth={0}>
             <Box gap="SP2" verticalAlign="middle">
-              <Text>{b.name}</Text>
+              <Text ellipsis>{b.name}</Text>
               {live && (
                 <Badge size="small" skin={live.state === 'live' ? 'danger' : 'warning'} uppercase={false}>
                   {live.state === 'live' ? 'Live' : live.state === 'paused' ? 'Paused' : 'Starting'}
@@ -189,41 +204,53 @@ export default function Broadcasts() {
   ];
 
   return (
-    <Stack>
-      <Box gap="SP3" verticalAlign="middle">
-        <Box width="160px">
-          <Dropdown
-            options={[
-              { id: 'active', value: 'Active' },
-              { id: 'archived', value: 'Archived' },
-            ]}
-            selectedId={lifecycle}
-            onSelect={(o) => setLifecycle(String(o.id))}
-          />
-        </Box>
-        <Box marginLeft="auto">
-          <Button onClick={() => go('/broadcasts/new')}>New broadcast</Button>
-        </Box>
-      </Box>
+    <Screen
+      actions={
+        <Button prefixIcon={<Add />} onClick={() => go('/broadcasts/new')}>
+          New broadcast
+        </Button>
+      }
+    >
       <ErrorBox error={error} onClose={() => setError('')} />
-      {items === null ? (
-        <Spinner />
-      ) : items.length === 0 ? (
-        <Card>
-          <Card.Content>
-            <Stack gap="SP2">
-              <Text>{lifecycle === 'archived' ? 'No archived broadcasts.' : 'No broadcasts yet.'}</Text>
-              <Muted>A broadcast lets listeners follow a live transcript, translated into their language, on its own page or in the VocalStack Player on your site.</Muted>
-            </Stack>
-          </Card.Content>
-        </Card>
-      ) : (
-        <Card hideOverflow>
-          <Table data={items} columns={columns} onRowClick={(b: Broadcast) => go(`/broadcasts/${b.id}`)} rowVerticalPadding="medium">
+      <Card hideOverflow>
+        <Table data={items ?? []} columns={columns} onRowClick={(b: Broadcast) => go(`/broadcasts/${b.id}`)} rowVerticalPadding="medium">
+          <TableToolbar>
+            <TableToolbar.ItemGroup position="start">
+              <TableToolbar.Item>
+                <Box width="130px">
+                  <Dropdown
+                    size="small"
+                    border="round"
+                    options={[
+                      { id: 'active', value: 'Active' },
+                      { id: 'archived', value: 'Archived' },
+                    ]}
+                    selectedId={lifecycle}
+                    onSelect={(o) => setLifecycle(String(o.id))}
+                    popoverProps={{ appendTo: 'window' }}
+                  />
+                </Box>
+              </TableToolbar.Item>
+            </TableToolbar.ItemGroup>
+          </TableToolbar>
+          {items === null ? (
+            <Spinner />
+          ) : items.length === 0 ? (
+            <Table.EmptyState
+              title={lifecycle === 'archived' ? 'No archived broadcasts' : 'No broadcasts yet'}
+              subtitle="A broadcast lets listeners follow a live transcript, translated into their language, on its own page or in the VocalStack Player on your site."
+            >
+              {lifecycle === 'active' ? (
+                <TextButton prefixIcon={<Add />} onClick={() => go('/broadcasts/new')}>
+                  New broadcast
+                </TextButton>
+              ) : null}
+            </Table.EmptyState>
+          ) : (
             <Table.Content />
-          </Table>
-        </Card>
-      )}
-    </Stack>
+          )}
+        </Table>
+      </Card>
+    </Screen>
   );
 }

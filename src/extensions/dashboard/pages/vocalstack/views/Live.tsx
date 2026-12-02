@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Box, Button, Card, Dropdown, FormField, Input, RadioGroup, Text, TextButton } from '@wix/design-system';
+import { Box, Button, Cell, Dropdown, FormField, Input, Layout, RadioGroup, Text } from '@wix/design-system';
 import { canCaptureTab, canRecord, requestStream } from '../lib/capture';
 import { errorMessage, languageOptions, seg, SPEAKER_OPTIONS, useLanguages, vs, type SiteSettings } from '../lib/client';
 import { bareUrl, type Tx } from '../lib/format';
 import { useNav } from '../nav';
-import { CopyField, ErrorBox, Muted, Note, Spinner, Stack } from '../ui';
+import { Actions, CopyField, ErrorBox, Muted, Note, Screen, Section, Spinner, Stack } from '../ui';
 import { type Broadcast } from './Broadcasts';
 import { LiveRecorder, PulledStream } from './LiveRecorder';
 
@@ -35,7 +35,7 @@ export default function Live({ broadcastId, defaults }: { broadcastId: string; d
         setLanguage(x.settings?.spokenLanguage ?? '');
         setSpeakers(x.settings?.speakerLabels ?? defaults.speakers);
       },
-      (e) => setError(errorMessage(e)),
+      (e) => setError(errorMessage(e))
     );
   }, [broadcastId]);
 
@@ -45,7 +45,11 @@ export default function Live({ broadcastId, defaults }: { broadcastId: string; d
 
   useEffect(() => {
     if (!session) return;
-    const look = () => vs<Broadcast>(`broadcasts/${seg(broadcastId)}`).then((x) => setListeners(x.listenersNow ?? null), () => undefined);
+    const look = () =>
+      vs<Broadcast>(`broadcasts/${seg(broadcastId)}`).then(
+        (x) => setListeners(x.listenersNow ?? null),
+        () => undefined
+      );
     void look();
     const t = setInterval(look, 15000);
     return () => clearInterval(t);
@@ -85,33 +89,38 @@ export default function Live({ broadcastId, defaults }: { broadcastId: string; d
     }
   };
 
-  const back = (
-    <Box>
-      <TextButton onClick={() => go(`/broadcasts/${broadcastId}`)}>← {b?.name ?? 'Broadcast'}</TextButton>
-    </Box>
-  );
+  const crumbs = [{ label: 'Broadcasts', to: '/broadcasts' }, { label: b?.name ?? 'Broadcast', to: `/broadcasts/${broadcastId}` }, { label: 'Go live' }];
 
-  if (!b) return error ? <Stack>{back}<ErrorBox error={error} /></Stack> : <Spinner />;
+  if (!b)
+    return (
+      <Screen title="Go live" crumbs={crumbs} back={`/broadcasts/${broadcastId}`}>
+        {error ? <ErrorBox error={error} /> : <Spinner />}
+      </Screen>
+    );
 
   if (session)
     return (
-      <Stack>
-        <Card>
-          <Card.Header title={session.name} subtitle={`On the broadcast “${b.name}”`} />
-          <Card.Divider />
-          <Card.Content>
-            <Stack gap="SP3">
-              <CopyField label="Listeners follow it here" value={b.shareUrl} />
-              {listeners !== null && <Muted>{listeners} listening now</Muted>}
+      <Screen title={session.name} subtitle={`On the broadcast “${b.name}”`} crumbs={[{ label: 'Broadcasts' }, { label: b.name }, { label: session.name }]}>
+        <Layout>
+          <Cell span={8}>
+            <Section title="Recording">
               {session.pulled || !session.stream ? (
                 <PulledStream transcriptionId={session.transcriptionId} onFinished={() => done(session.transcriptionId)} />
               ) : (
                 <LiveRecorder stream={session.stream} transcriptionId={session.transcriptionId} streamUrl={session.streamUrl} onFinished={() => done(session.transcriptionId)} pausable />
               )}
-            </Stack>
-          </Card.Content>
-        </Card>
-      </Stack>
+            </Section>
+          </Cell>
+          <Cell span={4}>
+            <Section title="Listeners">
+              <Stack gap="SP3">
+                <CopyField label="Listeners follow it here" value={b.shareUrl} />
+                {listeners !== null && <Muted>{listeners} listening now</Muted>}
+              </Stack>
+            </Section>
+          </Cell>
+        </Layout>
+      </Screen>
     );
 
   const sources: { value: Source; label: string }[] = [
@@ -123,65 +132,81 @@ export default function Live({ broadcastId, defaults }: { broadcastId: string; d
   const live = b.currentTranscription && ['live', 'paused'].includes(b.currentTranscription.state);
   const invalid = (source === 'stream' && !url.trim()) || (source === 'rtmp' && !rtmp?.serverUrl);
 
+  const startButton = (
+    <Button onClick={start} disabled={invalid || busy}>
+      {busy ? 'Starting…' : source === 'mic' || source === 'tab' ? 'Start recording' : 'Start'}
+    </Button>
+  );
+
   return (
-    <Stack>
-      {back}
-      <Card>
-        <Card.Header title={`Go live on “${b.name}”`} subtitle={`Listeners follow it at ${bareUrl(b.shareUrl)}, and in the VocalStack Player on your site.`} />
-        <Card.Divider />
-        <Card.Content>
-          <Box direction="vertical" gap="SP4" maxWidth="640px">
-            {live && <Note appearance="warning">This broadcast is live from another recording right now. Starting here takes it over.</Note>}
-            <FormField label="Record from">
-              <RadioGroup value={source} onChange={(v) => setSource(v as Source)}>
-                {sources.map((s) => (
-                  <RadioGroup.Radio key={s.value} value={s.value}>
-                    {s.label}
-                  </RadioGroup.Radio>
-                ))}
-              </RadioGroup>
-            </FormField>
-            {(source === 'mic' || source === 'tab') && <Muted>Your browser asks to use the microphone. If the Wix dashboard does not allow it here, use a stream or streaming software instead.</Muted>}
-            {source === 'stream' && (
-              <FormField label="Stream address" statusMessage="A YouTube live, an Icecast or Shoutcast radio stream, or an HLS (.m3u8) address.">
-                <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://youtube.com/live/…" />
+    <Screen
+      title={`Go live on “${b.name}”`}
+      subtitle={`Listeners follow it at ${bareUrl(b.shareUrl)}, and in the VocalStack Player on your site.`}
+      crumbs={crumbs}
+      back={`/broadcasts/${broadcastId}`}
+      actions={
+        <>
+          <Button priority="secondary" onClick={() => go(`/broadcasts/${broadcastId}`)}>
+            Cancel
+          </Button>
+          {startButton}
+        </>
+      }
+    >
+      <Layout>
+        <Cell span={8}>
+          <Section title="Audio and options">
+            <Box direction="vertical" gap="SP4">
+              {live && <Note appearance="warning">This broadcast is live from another recording right now. Starting here takes it over.</Note>}
+              <FormField label="Record from">
+                <RadioGroup value={source} onChange={(v) => setSource(v as Source)}>
+                  {sources.map((s) => (
+                    <RadioGroup.Radio key={s.value} value={s.value}>
+                      {s.label}
+                    </RadioGroup.Radio>
+                  ))}
+                </RadioGroup>
               </FormField>
-            )}
-            {source === 'rtmp' &&
-              (rtmp ? (
-                <Stack gap="SP2">
-                  <Muted>In your streaming software, stream to this server with this key, then press Start.</Muted>
-                  <CopyField label="Server" value={rtmp.serverUrl} />
-                  {rtmp.streamKey && <CopyField label="Stream key" value={rtmp.streamKey} />}
-                </Stack>
-              ) : (
-                <Spinner />
-              ))}
-            <FormField label="Name">
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={defaultName()} maxLength={120} />
-            </FormField>
-            <Box gap="SP4">
-              <Box width="280px">
-                <FormField label="Spoken language">
-                  <Dropdown options={languageOptions(languages)} selectedId={language} onSelect={(o) => setLanguage(String(o.id))} />
+              {(source === 'mic' || source === 'tab') && <Muted>Your browser asks to use the microphone. If the Wix dashboard does not allow it here, use a stream or streaming software instead.</Muted>}
+              {source === 'stream' && (
+                <FormField label="Stream address" statusMessage="A YouTube live, an Icecast or Shoutcast radio stream, or an HLS (.m3u8) address.">
+                  <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://youtube.com/live/…" />
                 </FormField>
-              </Box>
-              <Box width="200px">
-                <FormField label="Speaker labels">
-                  <Dropdown options={SPEAKER_OPTIONS} selectedId={speakers} onSelect={(o) => setSpeakers(String(o.id))} />
-                </FormField>
-              </Box>
+              )}
+              {source === 'rtmp' &&
+                (rtmp ? (
+                  <Stack gap="SP2">
+                    <Muted>In your streaming software, stream to this server with this key, then press Start.</Muted>
+                    <CopyField label="Server" value={rtmp.serverUrl} />
+                    {rtmp.streamKey && <CopyField label="Stream key" value={rtmp.streamKey} />}
+                  </Stack>
+                ) : (
+                  <Spinner />
+                ))}
+              <FormField label="Name">
+                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={defaultName()} maxLength={120} />
+              </FormField>
+              <Layout gap="16px">
+                <Cell span={6}>
+                  <FormField label="Spoken language">
+                    <Dropdown options={languageOptions(languages)} selectedId={language} onSelect={(o) => setLanguage(String(o.id))} />
+                  </FormField>
+                </Cell>
+                <Cell span={6}>
+                  <FormField label="Speaker labels">
+                    <Dropdown options={SPEAKER_OPTIONS} selectedId={speakers} onSelect={(o) => setSpeakers(String(o.id))} />
+                  </FormField>
+                </Cell>
+              </Layout>
+              <ErrorBox error={error} onClose={() => setError('')} />
+              <Text size="small" secondary>
+                Live audio is billed by the minute to your VocalStack workspace while it records.
+              </Text>
+              <Actions>{startButton}</Actions>
             </Box>
-            <ErrorBox error={error} onClose={() => setError('')} />
-            <Text size="small">Live audio is billed by the minute to your VocalStack workspace while it records.</Text>
-            <Box>
-              <Button onClick={start} disabled={invalid || busy}>
-                {busy ? 'Starting…' : source === 'mic' || source === 'tab' ? 'Start recording' : 'Start'}
-              </Button>
-            </Box>
-          </Box>
-        </Card.Content>
-      </Card>
-    </Stack>
+          </Section>
+        </Cell>
+      </Layout>
+    </Screen>
   );
 }

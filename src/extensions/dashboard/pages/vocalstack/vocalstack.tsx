@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { dashboard } from '@wix/dashboard';
-import { Box, Page, Tabs } from '@wix/design-system';
+import { Tabs } from '@wix/design-system';
 import { BusinessManagerTheme } from '../../BusinessManagerTheme';
 import { api, ApiError } from '../../../../shared/api';
 import { errorMessage, toast, type Status } from './lib/client';
 import { NavContext, type Nav } from './nav';
-import { ErrorBox, Spinner } from './ui';
+import { ErrorBox, Screen, ShellContext, Spinner, type Shell } from './ui';
 import BroadcastDetail from './views/BroadcastDetail';
 import Broadcasts, { NewBroadcast } from './views/Broadcasts';
 import Connect from './views/Connect';
@@ -63,7 +63,7 @@ const VocalStackPage: FC = () => {
         return;
       }
     },
-    [loc.pageId],
+    [loc.pageId]
   );
 
   const load = useCallback(async () => {
@@ -101,7 +101,7 @@ const VocalStackPage: FC = () => {
     })
       .then(
         (r) => toast(r?.workspace?.name ? `Connected to ${r.workspace.name}.` : 'VocalStack is connected.'),
-        (e) => setError(e instanceof ApiError ? e.message : errorMessage(e)),
+        (e) => setError(e instanceof ApiError ? e.message : errorMessage(e))
       )
       .finally(() => {
         finishing.current = false;
@@ -113,8 +113,11 @@ const VocalStackPage: FC = () => {
   const nav: Nav = useMemo(() => ({ path: loc.path, search: loc.search, go, pageId: loc.pageId }), [loc, go]);
   const tab = route[0] === 'live' ? 'broadcasts' : TABS.some((t) => t.id === route[0]) ? route[0] : 'media';
 
+  const sections = status?.connected && route[0] !== 'connected' ? <Tabs items={TABS} activeId={tab} onClick={(t) => go(`/${t.id}`)} size="small" showDivider={false} /> : null;
+  const shell: Shell = useMemo(() => ({ sections, notice: status && error && route[0] !== 'connected' ? <ErrorBox error={error} onClose={() => setError('')} /> : null }), [status?.connected, route[0], tab, go, error, Boolean(status)]);
+
   let body: React.ReactNode;
-  if (!status || route[0] === 'connected') body = error ? <ErrorBox error={error} /> : <Spinner />;
+  if (!status || route[0] === 'connected') body = <Screen>{error ? <ErrorBox error={error} /> : <Spinner />}</Screen>;
   else if (!status.connected) body = <Connect onConnected={load} keyLost={Boolean(status.keyLost)} />;
   else {
     const [root, a] = route;
@@ -133,20 +136,7 @@ const VocalStackPage: FC = () => {
   return (
     <BusinessManagerTheme>
       <NavContext.Provider value={nav}>
-        <Page height="100vh">
-          <Page.Header title="VocalStack" subtitle="Transcribe your site’s audio and video, and broadcast live transcripts in any language." />
-          {status?.connected && route[0] !== 'connected' && (
-            <Page.Tail>
-              <Tabs items={TABS} activeId={tab} onClick={(t) => go(`/${t.id}`)} />
-            </Page.Tail>
-          )}
-          <Page.Content>
-            <Box direction="vertical" gap="SP4" paddingBottom="SP8">
-              {status && error && route[0] !== 'connected' && <ErrorBox error={error} onClose={() => setError('')} />}
-              {body}
-            </Box>
-          </Page.Content>
-        </Page>
+        <ShellContext.Provider value={shell}>{body}</ShellContext.Provider>
       </NavContext.Provider>
     </BusinessManagerTheme>
   );

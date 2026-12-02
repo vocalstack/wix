@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dashboard } from '@wix/dashboard';
-import { Badge, Box, Button, Card, Dropdown, LinearProgressBar, Search, Table, Text, TextButton } from '@wix/design-system';
+import { Badge, Box, Button, Card, Dropdown, LinearProgressBar, Search, Table, TableToolbar, Text, TextButton } from '@wix/design-system';
+import { Add } from '@wix/wix-ui-icons-common/lazy';
 import { api, confirm, errorMessage, toast } from '../lib/client';
 import { bytes, clock, when } from '../lib/format';
 import { useNav } from '../nav';
-import { ErrorBox, Hint, Muted, Spinner, Stack } from '../ui';
+import { ErrorBox, Hint, Muted, Screen, Spinner } from '../ui';
 
 type Job = { fileId: string; transcriptionId?: string; state: string; pct?: number; error?: string; published?: boolean };
 type MediaFile = {
@@ -95,7 +96,7 @@ export default function Media() {
         setFiles((f) => f ?? []);
       }
     },
-    [search, type],
+    [search, type]
   );
 
   useEffect(() => {
@@ -107,10 +108,12 @@ export default function Media() {
   }, [load]);
 
   const merge = (jobs: Job[]) =>
-    setFiles((list) => (list ?? []).map((f) => {
-      const j = jobs.find((x) => x.fileId === f.id);
-      return j ? { ...f, job: j, published: Boolean(j.published) } : f;
-    }));
+    setFiles((list) =>
+      (list ?? []).map((f) => {
+        const j = jobs.find((x) => x.fileId === f.id);
+        return j ? { ...f, job: j, published: Boolean(j.published) } : f;
+      })
+    );
 
   const pending = (files ?? []).some((f) => f.job && PENDING.includes(f.job.state));
   useEffect(() => {
@@ -186,7 +189,7 @@ export default function Media() {
     {
       title: 'File',
       render: (f: MediaFile) => (
-        <Box direction="vertical">
+        <Box direction="vertical" gap="SP1" minWidth={0}>
           <Text weight="normal" ellipsis>
             {f.name}
           </Text>
@@ -204,7 +207,7 @@ export default function Media() {
         const j = f.job;
         const running = Boolean(j && PENDING.includes(j.state));
         return (
-          <Box gap="SP2" align="right">
+          <Box gap="SP2" align="right" verticalAlign="middle">
             {j?.transcriptionId && (j.state === 'done' || running) && (
               <Button size="small" priority="secondary" onClick={() => go(`/transcriptions/${j.transcriptionId}`)}>
                 Open
@@ -226,45 +229,60 @@ export default function Media() {
   ];
 
   return (
-    <Stack>
-      <Box gap="SP3" verticalAlign="middle">
-        <Box width="320px">
-          <Search value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder="Search the Media Manager" />
-        </Box>
-        <Box width="200px">
-          <Dropdown options={TYPES} selectedId={type} onSelect={(o) => setType(String(o.id))} />
-        </Box>
-        <Box marginLeft="auto">
-          <Button onClick={pick} disabled={Boolean(busy)}>
-            {busy === 'pick' ? 'Starting…' : 'Choose files to transcribe'}
-          </Button>
-        </Box>
-      </Box>
-      <Muted>New transcriptions use the spoken language and speaker labels set in Settings.</Muted>
+    <Screen
+      actions={
+        <Button prefixIcon={<Add />} onClick={pick} disabled={Boolean(busy)}>
+          {busy === 'pick' ? 'Starting…' : 'Choose files to transcribe'}
+        </Button>
+      }
+    >
       <ErrorBox error={error} onClose={() => setError('')} />
-      {files === null ? (
-        <Spinner />
-      ) : files.length === 0 ? (
-        <Card>
-          <Card.Content>
-            <Stack gap="SP2">
-              <Text>{search ? 'No audio or video matches your search.' : 'No audio or video in the Media Manager yet.'}</Text>
-              <Muted>Upload audio or video to the Media Manager, then transcribe it here.</Muted>
-            </Stack>
-          </Card.Content>
-        </Card>
-      ) : (
-        <Card hideOverflow>
-          <Table data={files} columns={columns} rowVerticalPadding="medium">
+      <Card hideOverflow>
+        <Table data={files ?? []} columns={columns} rowVerticalPadding="medium">
+          <TableToolbar>
+            <TableToolbar.ItemGroup position="start">
+              <TableToolbar.Item>
+                <Box width="170px">
+                  <Dropdown size="small" border="round" options={TYPES} selectedId={type} onSelect={(o) => setType(String(o.id))} popoverProps={{ appendTo: 'window' }} />
+                </Box>
+              </TableToolbar.Item>
+              <TableToolbar.Item>
+                <TableToolbar.Label>New transcriptions use the spoken language and speaker labels set in Settings.</TableToolbar.Label>
+              </TableToolbar.Item>
+            </TableToolbar.ItemGroup>
+            <TableToolbar.ItemGroup position="end">
+              <TableToolbar.Item>
+                <Box width="260px">
+                  <Search size="small" value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder="Search the Media Manager" />
+                </Box>
+              </TableToolbar.Item>
+            </TableToolbar.ItemGroup>
+          </TableToolbar>
+          {files === null ? (
+            <Spinner />
+          ) : files.length === 0 ? (
+            <Table.EmptyState title={search ? 'No audio or video matches your search' : 'No audio or video in the Media Manager yet'} subtitle={search ? 'Try another search.' : 'Upload audio or video to the Media Manager, then transcribe it here.'}>
+              {search ? (
+                <TextButton onClick={() => setSearch('')}>Clear search</TextButton>
+              ) : (
+                <TextButton prefixIcon={<Add />} onClick={pick} disabled={Boolean(busy)}>
+                  Choose files to transcribe
+                </TextButton>
+              )}
+            </Table.EmptyState>
+          ) : (
             <Table.Content />
-          </Table>
-        </Card>
-      )}
-      {cursor && (
-        <Box align="center">
-          <TextButton onClick={() => load(cursor)}>Load more</TextButton>
-        </Box>
-      )}
-    </Stack>
+          )}
+        </Table>
+        {cursor && (
+          <>
+            <Card.Divider />
+            <Box align="center" padding="SP3">
+              <TextButton onClick={() => load(cursor)}>Load more</TextButton>
+            </Box>
+          </>
+        )}
+      </Card>
+    </Screen>
   );
 }

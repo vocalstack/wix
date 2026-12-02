@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, Box, Button, Card, Dropdown, Search, Table, Text, TextButton } from '@wix/design-system';
+import { Badge, Box, Button, Card, Dropdown, Search, Table, TableToolbar, Text, TextButton } from '@wix/design-system';
+import { Add } from '@wix/wix-ui-icons-common/lazy';
 import { errorMessage, languageName, useLanguages, useTags, vs } from '../lib/client';
 import { isRecording, lengthOf, RUNNING, sourceLine, statusOf, titleOf, when, type Tx } from '../lib/format';
 import { useNav } from '../nav';
-import { ErrorBox, Muted, Spinner, Stack, StatusBadge } from '../ui';
+import { ErrorBox, Muted, Screen, Spinner, StatusBadge } from '../ui';
 
 const LIFECYCLE = [
   { id: 'active', value: 'Active' },
@@ -41,7 +42,7 @@ export default function Transcriptions() {
         setItems((x) => x ?? []);
       }
     },
-    [q, lifecycle, kind, tag],
+    [q, lifecycle, kind, tag]
   );
 
   useEffect(() => {
@@ -63,12 +64,16 @@ export default function Transcriptions() {
     {
       title: 'Transcription',
       render: (t: Tx) => (
-        <Box direction="vertical">
-          <Box gap="SP2" verticalAlign="middle">
-            <Text ellipsis>{titleOf(t)}</Text>
+        <Box direction="vertical" gap="SP1" minWidth={0}>
+          <Box gap="SP2" verticalAlign="middle" minWidth={0}>
+            <Text weight="normal" ellipsis>
+              {titleOf(t)}
+            </Text>
             <StatusBadge chip={statusOf(t)} />
           </Box>
-          <Muted>{sourceLine(t)}</Muted>
+          <Text size="small" secondary ellipsis>
+            {sourceLine(t)}
+          </Text>
         </Box>
       ),
     },
@@ -90,49 +95,84 @@ export default function Transcriptions() {
     { title: 'Date', width: '150px', render: (t: Tx) => <Muted>{when(t.live ? t.startedAt ?? t.createdAt : t.job?.createdAt ?? t.createdAt)}</Muted> },
   ];
 
+  const filtered = Boolean(q || kind || tag);
+  const toolbar = (
+    <TableToolbar>
+      <TableToolbar.ItemGroup position="start">
+        <TableToolbar.Item>
+          <Box width="130px">
+            <Dropdown size="small" border="round" options={LIFECYCLE} selectedId={lifecycle} onSelect={(o) => setLifecycle(String(o.id))} popoverProps={{ appendTo: 'window' }} />
+          </Box>
+        </TableToolbar.Item>
+        <TableToolbar.Item>
+          <Box width="130px">
+            <Dropdown size="small" border="round" options={KINDS} selectedId={kind} onSelect={(o) => setKind(String(o.id))} popoverProps={{ appendTo: 'window' }} />
+          </Box>
+        </TableToolbar.Item>
+        <TableToolbar.Item>
+          <Box width="150px">
+            <Dropdown size="small" border="round" options={[{ id: '', value: 'All tags' }, ...tags.map((t) => ({ id: t.id, value: t.name }))]} selectedId={tag} onSelect={(o) => setTag(String(o.id))} popoverProps={{ appendTo: 'window' }} />
+          </Box>
+        </TableToolbar.Item>
+      </TableToolbar.ItemGroup>
+      <TableToolbar.ItemGroup position="end">
+        <TableToolbar.Item>
+          <Box width="260px">
+            <Search size="small" value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ('')} placeholder="Search by name, link or details" />
+          </Box>
+        </TableToolbar.Item>
+      </TableToolbar.ItemGroup>
+    </TableToolbar>
+  );
+
   return (
-    <Stack>
-      <Box gap="SP3" verticalAlign="middle" style={{ flexWrap: 'wrap' }}>
-        <Box width="300px">
-          <Search value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ('')} placeholder="Search by name, link or details" />
-        </Box>
-        <Box width="140px">
-          <Dropdown options={LIFECYCLE} selectedId={lifecycle} onSelect={(o) => setLifecycle(String(o.id))} />
-        </Box>
-        <Box width="140px">
-          <Dropdown options={KINDS} selectedId={kind} onSelect={(o) => setKind(String(o.id))} />
-        </Box>
-        <Box width="160px">
-          <Dropdown options={[{ id: '', value: 'All tags' }, ...tags.map((t) => ({ id: t.id, value: t.name }))]} selectedId={tag} onSelect={(o) => setTag(String(o.id))} />
-        </Box>
-        <Box marginLeft="auto">
-          <Button onClick={() => go('/transcriptions/new')}>New transcription</Button>
-        </Box>
-      </Box>
+    <Screen
+      actions={
+        <Button prefixIcon={<Add />} onClick={() => go('/transcriptions/new')}>
+          New transcription
+        </Button>
+      }
+    >
       <ErrorBox error={error} onClose={() => setError('')} />
-      {items === null ? (
-        <Spinner />
-      ) : items.length === 0 ? (
-        <Card>
-          <Card.Content>
-            <Stack gap="SP2">
-              <Text>{q || kind || tag ? 'Nothing matches.' : lifecycle === 'archived' ? 'No archived transcriptions.' : 'No transcriptions yet.'}</Text>
-              <Muted>Transcribe a file on the Media tab, or start one from a link or live audio with New transcription.</Muted>
-            </Stack>
-          </Card.Content>
-        </Card>
-      ) : (
-        <Card hideOverflow>
-          <Table data={items} columns={columns} onRowClick={(t: Tx) => go(`/transcriptions/${t.id}`)} rowVerticalPadding="medium">
+      <Card hideOverflow>
+        <Table data={items ?? []} columns={columns} onRowClick={(t: Tx) => go(`/transcriptions/${t.id}`)} rowVerticalPadding="medium">
+          {toolbar}
+          {items === null ? (
+            <Spinner />
+          ) : items.length === 0 ? (
+            <Table.EmptyState
+              title={filtered ? 'Nothing matches' : lifecycle === 'archived' ? 'No archived transcriptions' : 'No transcriptions yet'}
+              subtitle={filtered ? 'Try another search or filter.' : 'Transcribe a file on the Media tab, or start one from a link or live audio with New transcription.'}
+            >
+              {filtered ? (
+                <TextButton
+                  onClick={() => {
+                    setQ('');
+                    setKind('');
+                    setTag('');
+                  }}
+                >
+                  Clear filters
+                </TextButton>
+              ) : lifecycle === 'active' ? (
+                <TextButton prefixIcon={<Add />} onClick={() => go('/transcriptions/new')}>
+                  New transcription
+                </TextButton>
+              ) : null}
+            </Table.EmptyState>
+          ) : (
             <Table.Content />
-          </Table>
-        </Card>
-      )}
-      {cursor && (
-        <Box align="center">
-          <TextButton onClick={() => load(cursor)}>Load more</TextButton>
-        </Box>
-      )}
-    </Stack>
+          )}
+        </Table>
+        {cursor && (
+          <>
+            <Card.Divider />
+            <Box align="center" padding="SP3">
+              <TextButton onClick={() => load(cursor)}>Load more</TextButton>
+            </Box>
+          </>
+        )}
+      </Card>
+    </Screen>
   );
 }
