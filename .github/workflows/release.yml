@@ -110,6 +110,7 @@ jobs:
           npm ci
           npx wix login --api-key "$WIX_API_KEY" </dev/null
           npx wix app env pull </dev/null
+          npm run build </dev/null
           npx wix app release --version-type "${{ needs.version.outputs.type }}" --comment "v${{ needs.version.outputs.version }} ${GITHUB_SHA::7}" </dev/null
       - name: Tag and GitHub release
         if: steps.key.outputs.ok == 'true'
