@@ -1,9 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Box, Checkbox, Dropdown, FormField, Input, InputArea, Text, TextButton, Button } from '@wix/design-system';
+import { Box, FormField, Text, TextButton, Button } from '@wix/design-system';
 import { errorMessage, seg, vs } from '../../lib/client';
 import type { Tx } from '../../lib/format';
 import { metadataLines, type FieldDef, type Metadata, type MetadataPatch, type MetaValue } from '../../../../../../shared/metadata';
 import { Muted, Stack } from '../../ui';
+import { metadataError, problemOf, type FieldType, type MetadataField } from '../../lib/metadata';
+import { MetaInput } from './MetadataInputs';
+
+function typed(f: FieldDef): MetadataField {
+  return { ...f, id: f.key, type: f.type as FieldType };
+}
+
+function textOf(v: MetaValue | null): string {
+  if (v === null) return '';
+  return Array.isArray(v) ? v.join(', ') : String(v);
+}
 
 let fieldsCache: Promise<FieldDef[]> | null = null;
 
@@ -76,6 +87,11 @@ export function MetadataFact({ t, onChange, resync }: { t: Tx & { metadata?: Met
       const now = draft[f.key] ?? '';
       if (now.trim() === before.trim()) continue;
       const v = valueOf(now, f);
+      const problem = problemOf(v, typed(f));
+      if (problem) {
+        setError(`${f.label}: ${problem}`);
+        return;
+      }
       if (f.type === 'number' && typeof v === 'number' && !Number.isFinite(v)) {
         setError(`${f.label} takes a number.`);
         return;
@@ -95,7 +111,7 @@ export function MetadataFact({ t, onChange, resync }: { t: Tx & { metadata?: Met
       setEditing(false);
       await onChange();
     } catch (e) {
-      setError(errorMessage(e));
+      setError((e as { status?: number }).status === 409 ? metadataError(e, patch) : errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -103,25 +119,14 @@ export function MetadataFact({ t, onChange, resync }: { t: Tx & { metadata?: Met
 
   const input = (f: FieldDef) => {
     const v = draft[f.key] ?? '';
-    const set = (x: string) => setDraft((d) => ({ ...d, [f.key]: x }));
-    if (f.type === 'boolean')
-      return (
-        <Checkbox checked={v === 'true'} onChange={(e) => set(e.target.checked ? 'true' : '')}>
-          {f.label}
-        </Checkbox>
-      );
-    if (f.type === 'choice' && f.options?.length)
-      return <Dropdown size="small" options={[{ id: '', value: 'Not set' }, ...f.options.map((o) => ({ id: o, value: o }))]} selectedId={v} onSelect={(o) => set(String(o.id))} popoverProps={{ appendTo: 'window' }} />;
-    if (f.type === 'long_text') return <InputArea size="small" rows={3} value={v} onChange={(e) => set(e.target.value)} />;
-    const placeholder = f.type === 'date' ? 'YYYY-MM-DD' : f.type === 'datetime' ? 'YYYY-MM-DD or 2026-03-01T10:00:00Z' : f.type === 'multi_choice' ? 'Separated by commas' : f.type === 'link' ? 'https://' : '';
-    return <Input size="small" value={v} placeholder={placeholder} onChange={(e) => set(e.target.value)} />;
+    return <MetaInput field={typed(f)} value={['number', 'boolean', 'multi_choice'].includes(f.type) ? valueOf(v, f) : v || null} onChange={(x) => setDraft((d) => ({ ...d, [f.key]: textOf(x) }))} />;
   };
 
   if (editing)
     return (
       <Stack gap="SP2">
         {sorted.map((f) => (
-          <FormField key={f.key} label={f.type === 'boolean' ? undefined : f.label}>
+          <FormField key={f.key} label={f.label}>
             {input(f)}
           </FormField>
         ))}
