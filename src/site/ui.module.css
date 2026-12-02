@@ -18,7 +18,8 @@
   color: inherit;
   border: 1px solid var(--vs-line);
   border-radius: 12px;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .root *,

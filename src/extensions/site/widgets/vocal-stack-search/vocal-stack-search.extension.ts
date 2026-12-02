@@ -8,7 +8,7 @@ export default extensions.customElement({
     allowStretch: true
   },
   height: {
-    defaultHeight: 520
+    defaultHeight: 420
   },
   installation: {
     autoAdd: false

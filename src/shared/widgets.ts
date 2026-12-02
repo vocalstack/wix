@@ -86,7 +86,7 @@ export const WIDGETS: WidgetSpec[] = [
     purpose: 'Visitors search what was said in the transcriptions with a tag, and play a result from that line.',
     help: 'Visitors search what was said in the transcriptions with this tag, and play a result from the line that was found.',
     need: 'tag',
-    height: 520,
+    height: 420,
     fields: [tag, { name: 'placeholder', label: 'Search box text', kind: 'text', placeholder: 'Search what was said' }, { name: 'limit', label: 'Results', kind: 'choice', fallback: '10', options: upTo(['5', '10', '20']) }, timestamps, speakers, accent],
   },
   {
@@ -95,7 +95,7 @@ export const WIDGETS: WidgetSpec[] = [
     purpose: 'The finished transcriptions with a tag, newest first, played one at a time with their transcript.',
     help: 'The finished transcriptions with this tag, newest first. One plays at a time.',
     need: 'tag',
-    height: 560,
+    height: 440,
     fields: [tag, filter, { name: 'limit', label: 'Items', kind: 'choice', fallback: '20', options: upTo(['5', '10', '20', '50']) }, details, transcript, timestamps, speakers, accent],
   },
   {
@@ -113,7 +113,7 @@ export const WIDGETS: WidgetSpec[] = [
     purpose: 'Buttons that download a transcript as text, subtitles (SRT, WebVTT) or PDF.',
     help: 'Visitors download the transcript as text, subtitles (SRT, WebVTT) or PDF.',
     need: 'transcription',
-    height: 160,
+    height: 140,
     fields: [transcription, { name: 'label', label: 'Title', kind: 'text', placeholder: 'Download the transcript' }, { name: 'formats', label: 'Formats', kind: 'formats', info: 'Leave all four ticked to offer every format.' }, accent],
   },
   {
@@ -137,7 +137,7 @@ export const WIDGETS: WidgetSpec[] = [
     purpose: 'Visitors record from their microphone or a browser tab and watch the transcript appear as they speak.',
     help: 'Who may record, and for how long, is set in Settings. Recordings are saved in the site’s VocalStack workspace and billed to it.',
     need: 'record',
-    height: 420,
+    height: 260,
     fields: [
       { name: 'label', label: 'Button text', kind: 'text', placeholder: 'Record' },
       { name: 'sources', label: 'Record from', kind: 'choice', fallback: 'mic', options: [{ id: 'mic', value: 'Microphone' }, { id: 'tab', value: 'A browser tab' }, { id: 'both', value: 'Let the visitor choose' }] },
@@ -153,7 +153,7 @@ export const WIDGETS: WidgetSpec[] = [
     purpose: 'Visitors upload audio or video; it is saved in the Media Manager and transcribed.',
     help: 'Files go into the site’s Media Manager (VocalStack uploads) and are transcribed. Who may upload, the size limit and the minutes a day are set in Settings.',
     need: 'upload',
-    height: 420,
+    height: 260,
     fields: [
       { name: 'label', label: 'Button text', kind: 'text', placeholder: 'Upload audio or video' },
       { name: 'title', label: 'Transcription name', kind: 'text', placeholder: 'The file’s name', info: 'The name each upload gets in VocalStack. Leave empty to use the file’s name.' },
