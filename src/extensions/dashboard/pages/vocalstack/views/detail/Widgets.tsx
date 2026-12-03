@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Button, SegmentedToggle, Text } from '@wix/design-system';
+import { Box, Button, Text } from '@wix/design-system';
 import { useNav } from '../../nav';
 import { Section, Stack } from '../../ui';
 import { WIDGETS, type WidgetId } from '../../../../../../shared/widgets';
@@ -22,14 +22,12 @@ export function TxWidgets({ id }: { id: string }) {
       }
     >
       <Stack gap="SP4">
-        <Box>
-          <SegmentedToggle selected={widget} onClick={(_, v) => setWidget(v as WidgetId)}>
-            {FOR_ONE.map((w) => (
-              <SegmentedToggle.Button key={w.id} value={w.id}>
-                {w.id === 'download' ? 'Download' : w.name}
-              </SegmentedToggle.Button>
-            ))}
-          </SegmentedToggle>
+        <Box gap="SP2" style={{ flexWrap: 'wrap' }}>
+          {FOR_ONE.map((w) => (
+            <Button key={w.id} size="small" priority={w.id === widget ? 'primary' : 'secondary'} onClick={() => setWidget(w.id)}>
+              {w.id === 'download' ? 'Download' : w.name}
+            </Button>
+          ))}
         </Box>
         <Text size="small" secondary>
           {spec.purpose}
