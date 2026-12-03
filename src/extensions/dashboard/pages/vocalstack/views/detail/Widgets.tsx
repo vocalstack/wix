@@ -26,7 +26,7 @@ export function TxWidgets({ id }: { id: string }) {
           <SegmentedToggle selected={widget} onClick={(_, v) => setWidget(v as WidgetId)}>
             {FOR_ONE.map((w) => (
               <SegmentedToggle.Button key={w.id} value={w.id}>
-                {w.name}
+                {w.id === 'download' ? 'Download' : w.name}
               </SegmentedToggle.Button>
             ))}
           </SegmentedToggle>
