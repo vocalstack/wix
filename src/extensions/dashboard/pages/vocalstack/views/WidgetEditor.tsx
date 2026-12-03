@@ -40,7 +40,7 @@ export function PlaceSteps({ spec, setupName }: { spec: WidgetSpec; setupName?: 
   );
 }
 
-export default function WidgetEditor({ spec, setupId, status, onStatus }: { spec: WidgetSpec; setupId: string; status: Status; onStatus: () => void }) {
+export default function WidgetEditor({ spec, setupId, transcriptionId = '', status, onStatus }: { spec: WidgetSpec; setupId: string; transcriptionId?: string; status: Status; onStatus: () => void }) {
   const { go } = useNav();
   const { setups } = useSetups();
   const [values, setValues] = useState<Values | null>(null);
@@ -65,7 +65,9 @@ export default function WidgetEditor({ spec, setupId, status, onStatus }: { spec
     const start = blank(spec);
     setValues(start);
     setName('');
-    if (spec.need === 'transcription') {
+    if (spec.need === 'transcription' && transcriptionId) {
+      setValues((v) => (v && !v.transcription ? { ...v, transcription: transcriptionId } : v));
+    } else if (spec.need === 'transcription') {
       loadTranscriptions().then((list) => list[0] && setValues((v) => (v && !v.transcription ? { ...v, transcription: list[0].id } : v)));
     } else if (spec.need === 'tag' && status.settings.limits.publicTags[0]) {
       setValues((v) => (v && !v.tag ? { ...v, tag: status.settings.limits.publicTags[0] } : v));

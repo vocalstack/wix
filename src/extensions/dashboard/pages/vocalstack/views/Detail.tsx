@@ -10,6 +10,7 @@ import Corrections from './detail/Corrections';
 import { MetadataFact } from './detail/Metadata';
 import { Export, ShareLinks, Summary, Tags, TxSettings, Voices, Widget } from './detail/Parts';
 import { TranscriptView } from './detail/Transcript';
+import { TxWidgets } from './detail/Widgets';
 
 const POLL_MS = 5000;
 
@@ -265,6 +266,7 @@ export default function Detail({ id, status }: { id: string; status: Status }) {
     { id: 'summary', title: 'Summary' },
     { id: 'voices', title: 'Spoken translations' },
     { id: 'share', title: 'Share' },
+    { id: 'widgets', title: 'Widgets' },
     { id: 'widget', title: 'Site and CMS' },
     { id: 'export', title: 'Export' },
     { id: 'settings', title: 'Settings' },
@@ -404,6 +406,7 @@ export default function Detail({ id, status }: { id: string; status: Status }) {
         </Section>
       );
   else if (tab === 'share') main = <ShareLinks parent="transcriptions" id={t.id} />;
+  else if (tab === 'widgets') main = recorded ? <TxWidgets id={t.id} /> : <Section title={tabTitle}>{nothing}</Section>;
   else if (tab === 'widget') main = <Widget t={t} cms={cms} onSync={sync} onUnpublish={unpublish} copyToCms={copyToCms} busy={Boolean(busy)} />;
   else if (tab === 'export') main = recorded ? <Export t={t} running={running} /> : <Section title={tabTitle}>{nothing}</Section>;
   else if (tab === 'settings') main = <TxSettings t={t} onSaved={setT} />;

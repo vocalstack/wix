@@ -164,7 +164,7 @@ const VocalStackPage: FC = () => {
     else if (root === 'broadcasts' && a) body = <BroadcastDetail id={a} />;
     else if (root === 'broadcasts') body = <Broadcasts />;
     else if (root === 'live' && a) body = <Live broadcastId={a} defaults={s} />;
-    else if (root === 'widgets' && a && widgetSpec(a)) body = <WidgetEditor key={a} spec={widgetSpec(a)!} setupId={new URLSearchParams(loc.search).get('setup') ?? ''} status={status} onStatus={load} />;
+    else if (root === 'widgets' && a && widgetSpec(a)) body = <WidgetEditor key={a} spec={widgetSpec(a)!} setupId={new URLSearchParams(loc.search).get('setup') ?? ''} transcriptionId={new URLSearchParams(loc.search).get('transcription') ?? ''} status={status} onStatus={load} />;
     else if (root === 'widgets') body = <Widgets status={status} />;
     else if (root === 'support' && a) body = <SupportTicket id={a} onSeen={checkSupport} />;
     else if (root === 'support') body = <Support onSeen={checkSupport} />;
